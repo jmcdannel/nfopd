@@ -1279,7 +1279,10 @@ const Disk = {
   },
   async get(k) { const db = await this.open(); if (!db) return null; return new Promise(res => { try { const q = db.transaction('kv').objectStore('kv').get(CACHE_V + k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); setTimeout(() => res(null), 1500); } catch { res(null); } }); },
   async set(k, v) { const db = await this.open(); if (!db) return; try { db.transaction('kv', 'readwrite').objectStore('kv').put(v, CACHE_V + k); } catch { /* full or blocked */ } },
+  // Drop entries cached by other page versions (each release has its own CACHE_V). Never blocks or throws.
+  async prune() { const db = await this.open(); if (!db) return; try { const q = db.transaction('kv', 'readwrite').objectStore('kv').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return; if (!String(c.key).startsWith(CACHE_V)) c.delete(); c.continue(); }; } catch { /* blocked */ } },
 };
+setTimeout(() => Disk.prune(), 3000);
 function memo(key, ttl, fn) {
   if (Net.mode === 'snapshot') {
     const v = SNAP.data?.[key];
