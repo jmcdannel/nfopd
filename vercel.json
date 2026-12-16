@@ -1,6 +1,4 @@
 {
-  "buildCommand": "python3 build.py",
-  "outputDirectory": ".",
   "rewrites": [
     {
       "source": "/proxy/health",
