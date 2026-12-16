@@ -395,6 +395,16 @@ dialog.viewer { border: none; padding: 0; background: #000; color: #eee; max-wid
 dialog.viewer img { display: block; max-width: 96vw; max-height: 84vh; }
 dialog.viewer .vbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; font-size: 14px; }
 dialog.viewer::backdrop { background: rgba(4,8,14,.8); }
+dialog.viewer iframe { display: block; width: min(96vw, 149vh); aspect-ratio: 16 / 9; height: auto; max-height: 84vh; border: 0; background: #000; }
+dialog.viewer .vact { display: flex; align-items: center; gap: 14px; flex: none; }
+dialog.viewer .vact a { color: #cfe3ff; }
+.cam-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; position: relative; cursor: zoom-in; }
+.cam-open.yt { cursor: pointer; }
+.cam-open:focus-visible { outline: 3px solid var(--lamp); outline-offset: -3px; }
+.cam-play { position: absolute; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 8px; border-radius: 6px; background: rgba(4,8,14,.78); color: #fff; font: 600 13px/1 var(--f-sign); letter-spacing: .08em; }
+.cam-play svg { width: 12px; height: 12px; }
+.vid-play { display: inline-flex; align-items: center; min-height: 24px; background: none; border: 0; padding: 0; color: var(--ice); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.vid-play:hover { color: var(--snow); }
 
 .report-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 0; border-top: 1px solid var(--rule); }
 .report-grid .kv { padding: 10px 12px 12px 0; border-bottom: 1px solid var(--rule); display: grid; gap: 2px; }
@@ -510,7 +520,7 @@ footer p { max-width: 90ch; margin: 0 0 6px; }
   <div class="search-results" id="fres"></div>
   <label class="finder-browse">Browse by region<select id="fsel"></select></label>
 </dialog>
-<dialog class="viewer" id="viewer"><div class="vbar"><span id="vcap"></span><button class="btn" type="button" id="vclose">Close</button></div><div id="vbody"></div></dialog>
+<dialog class="viewer" id="viewer"><div class="vbar"><span id="vcap"></span><span class="vact"><a id="vyt" target="_blank" rel="noopener" hidden>Open on YouTube</a><button class="btn" type="button" id="vclose">Close</button></span></div><div id="vbody"></div></dialog>
 
 <script type="application/json" id="pl-snapshot">{}</script>
 <!-- Ski area catalog: OpenSkiMap (openskimap.org), data from OpenStreetMap contributors, ODbL. -->
@@ -641,6 +651,17 @@ const omFor = r => r?.om ? r.om : !r || r.country === 'US' || r.country === 'CA'
 const strip = h => h == null ? null : String(h).replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&Prime;/g, '″').replace(/&rsquo;/g, '’').replace(/&lsquo;/g, '‘').replace(/&ldquo;/g, '“').replace(/&rdquo;/g, '”').replace(/&ndash;/g, '–').replace(/&mdash;/g, '—').replace(/&hellip;/g, '…').replace(/&deg;/g, '°').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, n) => +n > 31 && +n < 0x110000 ? String.fromCodePoint(+n) : m).replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
 const yt = id => `https://i.ytimg.com/vi/${id}/maxresdefault_live.jpg`;
 const ytw = id => `https://www.youtube.com/watch?v=${id}`;
+// yt:pure-start
+// The video id in a YouTube thumbnail, watch, youtu.be or /live/ URL, or null for anything else.
+function ytId(url) {
+  let u; try { u = new URL(url); } catch { return null; }
+  const h = u.hostname.replace(/^www\.|^m\./, ''), ok = id => /^[\w-]{11}$/.test(id || '') ? id : null;
+  if (h === 'i.ytimg.com' || h === 'img.youtube.com') return ok(u.pathname.match(/^\/vi(?:_webp)?\/([^/]+)\//)?.[1]);
+  if (h === 'youtu.be') return ok(u.pathname.slice(1));
+  if (h === 'youtube.com' || h === 'youtube-nocookie.com') return ok(u.searchParams.get('v') || u.pathname.match(/^\/(?:live|embed)\/([^/?]+)/)?.[1]);
+  return null;
+}
+// yt:pure-end
 // MTNPowder: the feed behind many Alterra and independent resort report pages. The public token comes
 // from the resort's own feed config each time, so nothing secret lives here.
 function mtnPowder(slug, page) {
@@ -3103,25 +3124,47 @@ async function tabCams(el, r) {
   el.innerHTML = `<section class="sec"><div class="sec-head"><span class="src" style="margin-left:0">From ${esc(r.name)}'s own cameras</span>${list.cams.length ? `<button type="button" class="btn" id="cam-refresh">Reload images</button>` : ''}</div>
     ${list.note ? `<p class="empty">${esc(list.note)}</p>` : ''}
     <div class="cams">${list.cams.map((c, i) => `<figure class="cam"><div class="img" id="cam-${i}">Loading</div><figcaption><b>${esc(c.name)}</b>${c.page ? `<a href="${esc(httpsUrl(c.page) || r.site)}" target="_blank" rel="noopener">source ${ICON.out}</a>` : ''}</figcaption></figure>`).join('')}</div>
-    ${list.videos?.length ? `<h3>Live video and panoramas</h3><ul style="margin:0;padding-left:20px;display:grid;gap:4px">${list.videos.map(v => httpsUrl(v.url) ? `<li><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.name)} ${ICON.out}</a> <span class="mute small">${esc(v.kind || '')}</span></li>` : '').join('')}</ul>` : ''}</section>`;
+    ${list.videos?.length ? `<h3>Live video and panoramas</h3><ul style="margin:0;padding-left:20px;display:grid;gap:4px">${list.videos.map(v => { const id = Net.mode !== 'desktop' && ytId(v.url); return !httpsUrl(v.url) ? '' : id
+      ? `<li><button type="button" class="vid-play" data-yt="${id}" data-cap="${esc(r.name + ': ' + v.name)}">${esc(v.name)}</button> <span class="mute small">${esc(v.kind || '')} · <a href="${esc(v.url)}" target="_blank" rel="noopener">on YouTube ${ICON.out}</a></span></li>`
+      : `<li><a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.name)} ${ICON.out}</a> <span class="mute small">${esc(v.kind || '')}</span></li>`; }).join('')}</ul>` : ''}</section>`;
   const load = () => list.cams.forEach(async (c, i) => {
     const box = $('#cam-' + i); if (!box) return;
     try {
       const url = c.resolve ? await c.resolve() : c.image;
       const src = await Net.image(c.bust ? url + (url.includes('?') ? '&' : '?') + 't=' + Math.floor(Date.now() / 60000) : url, c.image);
       if (!src) { box.innerHTML = `<span style="padding:12px">Live images load in the desktop app.<br><a href="${esc(httpsUrl(c.page) || r.site)}" target="_blank" rel="noopener">View on the resort site</a></span>`; return; }
-      box.innerHTML = `<img alt="${esc(c.name)} webcam" loading="lazy">`;
+      const id = ytId(c.image), live = id && Net.mode !== 'desktop';
+      box.innerHTML = `<button type="button" class="cam-open${live ? ' yt' : ''}" aria-label="${live ? 'Play' : 'Enlarge'} ${esc(c.name)} ${live ? 'live stream' : 'webcam image'}"><img alt="" loading="lazy">${live ? `<span class="cam-play" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>LIVE</span>` : ''}</button>`;
       const img = box.querySelector('img'); img.src = src;
       img.onerror = () => { if (/maxresdefault_live/.test(img.src)) { img.src = img.src.replace('maxresdefault_live', 'hqdefault_live'); return; } box.textContent = 'This camera is not sending an image right now.'; };
-      img.onclick = () => openViewer(src, `${r.name}: ${c.name}`);
+      box.querySelector('.cam-open').onclick = () => openViewer(img.src, `${r.name}: ${c.name}`, id);
     } catch (e) { box.innerHTML = `<span class="err" style="padding:12px">${esc(e.message)}</span>`; }
   });
   load();
+  el.querySelectorAll('[data-yt]').forEach(b => { b.onclick = () => openViewer(yt(b.dataset.yt), b.dataset.cap, b.dataset.yt); });
   const rb = $('#cam-refresh'); if (rb) rb.onclick = load;
 }
-function openViewer(src, cap) { const d = $('#viewer'); const im = new Image(); im.src = src; im.alt = cap; $('#vbody').replaceChildren(im); $('#vcap').textContent = cap; try { d.showModal(); } catch { d.setAttribute('open', ''); } }
-$('#vclose').onclick = () => $('#viewer').close();
-$('#viewer').onclick = e => { if (e.target.id === 'viewer') $('#viewer').close(); };
+// The pop-up viewer: a YouTube id plays the stream (privacy-enhanced player, muted, inline on phones); anything else shows the still.
+// The desktop app may block embedded players, so there it shows the still and the "Open on YouTube" link.
+function openViewer(src, cap, id) {
+  const d = $('#viewer'), yl = $('#vyt'); openViewer.from = document.activeElement;
+  if (id && Net.mode !== 'desktop') {
+    const f = document.createElement('iframe');
+    f.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&playsinline=1&rel=0`;
+    f.title = cap + ' live stream'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+    $('#vbody').replaceChildren(f);
+  } else { const im = new Image(); im.src = src; im.alt = cap; $('#vbody').replaceChildren(im); }
+  yl.hidden = !id; if (id) yl.href = ytw(id);
+  $('#vcap').textContent = cap; try { d.showModal(); } catch { d.setAttribute('open', ''); }
+}
+// Closing removes the player (which stops the stream) and puts focus back where it was. Done right away on Close,
+// Escape and a backdrop click: the 'close' event alone can arrive late (browsers defer it in background tabs).
+function viewerDone() { $('#vbody').replaceChildren(); const f = openViewer.from; openViewer.from = null; f?.focus?.(); }
+function closeViewer() { viewerDone(); $('#viewer').close(); }
+$('#viewer').addEventListener('cancel', viewerDone);
+$('#viewer').addEventListener('close', () => { if ($('#vbody').firstChild) viewerDone(); });
+$('#vclose').onclick = closeViewer;
+$('#viewer').onclick = e => { if (e.target.id === 'viewer') closeViewer(); };
 
 async function tabDiscussion(el, r) {
   const daily = DAILY.includes(r.region) && !r.spot, locals = daily && !isWorld(r);
