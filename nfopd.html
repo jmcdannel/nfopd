@@ -1920,14 +1920,15 @@ function aggReader(id) {
 async function getReport(r) {
   const a = reportFor(r);
   if (!a) return null;
-  return memo('report:' + r.id, 20 * MIN, async () => {
-    const out = { source: a.page || a.url };
-    if (a.load) return Object.assign(out, await a.load());
-    const raw = {};
-    for (const [k, url] of Object.entries(a.urls || { main: a.url })) raw[k] = await Net.text(url, { accept: a.accept });
-    Object.assign(out, a.parse(raw.main, raw));
-    return out;
-  });
+  return memo('report:' + r.id, 20 * MIN, () => readReport(a));
+}
+// One fresh read of a resort's report, with no caching (checkReports needs to see failures, not old copies).
+async function readReport(a) {
+  const out = { source: a.page || a.url };
+  if (a.load) return Object.assign(out, await a.load());
+  const raw = {};
+  for (const [k, url] of Object.entries(a.urls || { main: a.url })) raw[k] = await Net.text(url, { accept: a.accept });
+  return Object.assign(out, a.parse(raw.main, raw));
 }
 const P = {
   num(s) { if (s == null) return null; const m = String(s).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; },
@@ -3341,6 +3342,22 @@ function useSnapshot() {
 
 // Snapshot export (used to embed a saved copy into the published page).
 window.NFOPD = {
+  // Tries every resort snow report reader and says which ones work, return nothing, or fail.
+  // The daily GitHub Action (tools/check-reports.mjs) runs this on the live site; it also works from the console.
+  async checkReports({ concurrency = 6, ids } = {}) {
+    const todo = (ids || [...new Set([...Object.keys(REPORTS), ...Object.keys(AGG)])]).filter(id => RBYID[id]), out = [];
+    let next = 0;
+    const one = async id => {
+      const r = RBYID[id], kind = REPORTS[id] ? 'resort site' : 'aggregator', t0 = Date.now();
+      try {
+        const v = await readReport(reportFor(r)) || {};
+        const fields = Object.entries(v).filter(([k, x]) => k !== 'source' && x != null && x !== '' && !(Array.isArray(x) && !x.length)).map(([k]) => k);
+        return { id, name: r.name, kind, status: fields.length ? 'ok' : 'empty', fields, source: v.source || reportFor(r)?.page || '', ms: Date.now() - t0 };
+      } catch (e) { return { id, name: r.name, kind, status: 'error', error: String(e?.message || e).slice(0, 200), source: reportFor(r)?.page || reportFor(r)?.url || '', ms: Date.now() - t0 }; }
+    };
+    await Promise.all(Array.from({ length: concurrency }, async () => { while (next < todo.length) out.push(await one(todo[next++])); }));
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  },
   // The snapshot holds the whole West's rankings, Dailies and forecaster posts, and full detail for the resorts in `ids`.
   async prefetch(ids) {
     for (const g of WEST) {
