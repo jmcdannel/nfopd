@@ -57,11 +57,31 @@ h3 { font-size: 17px; }
 .search-results { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--night-2); border: 1px solid var(--rule-2); border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.45); overflow: hidden; }
 .search-results a { display: flex; justify-content: space-between; padding: 9px 12px; color: var(--snow); text-decoration: none; }
 .search-results a:hover, .search-results a.sel { background: var(--night-3); }
+.sr-h { padding: 10px 12px 4px; font: 600 13px/1.2 var(--f-sign); letter-spacing: .1em; text-transform: uppercase; color: var(--lamp); }
+.sr-ask { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--rule); padding: 10px 12px; color: var(--ice); font: inherit; cursor: pointer; }
+.sr-ask:hover { background: var(--night-3); }
+.sr-empty { margin: 0; padding: 10px 12px; color: var(--mute); font-size: 14px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.findbtn { display: none; }
+dialog.finder { border: 0; padding: 0; margin: 0; inset: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%; background: var(--night); color: var(--snow); }
+dialog.finder[open] { display: flex; flex-direction: column; }
+dialog.finder::backdrop { background: rgba(4,8,14,.8); }
+.finder-bar { display: flex; gap: 8px; align-items: center; padding: calc(10px + env(safe-area-inset-top, 0px)) var(--gutter-r) 10px var(--gutter); border-bottom: 1px solid var(--rule); }
+.finder-bar input { flex: 1; min-width: 0; background: var(--night-2); border: 1px solid var(--rule-2); border-radius: 8px; padding: 9px 12px; font-size: 16px; }
+.finder .search-results { position: static; flex: 1; overflow-y: auto; border: 0; border-radius: 0; box-shadow: none; background: none; }
+.finder .search-results a, .finder .sr-ask, .finder .sr-h, .finder .sr-empty { padding-left: var(--gutter); padding-right: var(--gutter-r); }
+.finder .search-results a, .finder .sr-ask { padding-top: 12px; padding-bottom: 12px; }
+.finder-browse { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px var(--gutter-r) calc(14px + env(safe-area-inset-bottom, 0px)) var(--gutter); border-top: 1px solid var(--rule); font-size: 14px; color: var(--mute); }
+.finder-browse select { width: 100%; min-width: 0; background: var(--night-2); border: 1px solid var(--rule-2); border-radius: 8px; padding: 9px 12px; color: var(--snow); font-size: 16px; }
 .status { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute); white-space: nowrap; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 0%, transparent); }
 .dot.live { background: var(--good); } .dot.snap { background: var(--lamp); } .dot.err { background: var(--bad); }
 .iconbtn { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--rule-2); background: var(--night-2); color: var(--snow); }
 .iconbtn:hover { border-color: var(--mute); }
+.textsize .ts-glyph { font: 700 18px/1 var(--f-sign); letter-spacing: 0.02em; } .textsize .ts-glyph small { font-size: 13px; margin-right: 1px; }
+.textsize[data-size="1"], .textsize[data-size="2"] { border-color: var(--lamp); }
+/* Text size (header button): scales the page content, not the header, so the button stays put. */
+#main, body > footer { zoom: var(--text-zoom, 1); }
 .btn { border: 1px solid var(--rule-2); background: var(--night-2); color: var(--snow); border-radius: 8px; padding: 8px 14px; font-weight: 600; }
 .btn:hover { border-color: var(--mute); }
 .btn.primary { background: var(--blaze); border-color: var(--blaze); color: var(--stake-ink); }
@@ -110,6 +130,9 @@ main { min-width: 0; padding-block: 20px 64px; padding-left: var(--gutter); padd
 .fact .v small { font-size: 18px; font-weight: 700; }
 .fact .v .avy { font-size: 24px; }
 .fact .n { font-size: 13px; color: var(--mute); }
+/* Narrow phones and larger text sizes: stack the facts so long values ("2 Moderate") don't overflow. */
+.hero > :has(> .facts) { container-type: inline-size; }
+@container (max-width: 250px) { .facts { grid-template-columns: minmax(0, 1fr); } .fact:nth-child(odd) { border-right: 0; } .fact:nth-child(even) { padding-left: 0; } }
 s.was { color: var(--dim); font-weight: 600; margin-right: 6px; text-decoration-thickness: 2px; text-decoration-color: var(--blaze); }
 .days5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .day { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 8px 0 6px; border-radius: 8px; }
@@ -190,6 +213,10 @@ select.plain { appearance: none; background: var(--night-2) url("data:image/svg+
 .fav-n .fav { flex: none; align-self: center; color: var(--blaze); width: 12px; height: 12px; }
 .fav-st { margin-left: auto; font: 400 13px/1.2 inherit; letter-spacing: 0; color: var(--mute); white-space: nowrap; }
 .fav-wait { color: var(--mute); font-size: 14px; }
+.near-note { margin: 0; font-size: 14px; color: var(--mute); }
+.near-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--ice); font: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; }
+.linkbtn:hover { color: var(--snow); }
 .fav-row { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 14px; align-items: end; }
 .fav-now { display: grid; gap: 4px; padding: 12px 14px 9px; background: var(--night-3); border-radius: 8px; background-image: repeating-linear-gradient(90deg, var(--blaze) 0 10px, transparent 10px 13px); background-size: 100% 4px; background-repeat: no-repeat; }
 .fav-now b { font: 800 36px/1 var(--f-sign); font-variant-numeric: tabular-nums; }
@@ -290,7 +317,7 @@ select.plain { appearance: none; background: var(--night-2) url("data:image/svg+
 .star[aria-pressed="true"] { color: var(--blaze); border-color: color-mix(in srgb, var(--blaze) 50%, var(--rule-2)); }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--mute); font-size: 14px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.jump { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 57px); z-index: 5; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+.jump { position: sticky; top: calc((env(safe-area-inset-top, 0px) + 57px) / var(--text-zoom, 1)); z-index: 5; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
   background: color-mix(in srgb, var(--night) 94%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--rule);
   margin-inline: calc(-1 * var(--gutter)) calc(-1 * var(--gutter-r)); padding-inline: var(--gutter) var(--gutter-r); }
 .jump::-webkit-scrollbar { display: none; }
@@ -311,7 +338,7 @@ select.plain { appearance: none; background: var(--night-2) url("data:image/svg+
 .chart-scroll svg { display: block; }
 /* Hourly forecast: four stacked charts, sticky titles, one hover line */
 .hc-in { position: relative; display: grid; touch-action: pan-x pan-y; }
-.hc-t { position: sticky; left: 0; width: max-content; max-width: min(100vw - 48px, 760px); margin: 26px 0 4px; display: grid; gap: 1px; }
+.hc-t { position: sticky; left: 0; width: max-content; max-width: calc(min(100vw - 48px, 760px) / var(--text-zoom, 1)); margin: 26px 0 4px; display: grid; gap: 1px; }
 .hc-t:first-child { margin-top: 2px; }
 .hc-t b { font: 700 17px/1.2 var(--f-sign); letter-spacing: .04em; text-transform: uppercase; color: var(--snow); }
 .hc-t span { font-size: 13px; line-height: 1.4; color: var(--mute); }
@@ -322,7 +349,7 @@ select.plain { appearance: none; background: var(--night-2) url("data:image/svg+
 .hc-tip { position: absolute; top: 2px; z-index: 2; pointer-events: none; display: grid; grid-template-columns: auto auto; gap: 2px 12px; padding: 9px 12px; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--night-2); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); font-size: 13px; white-space: nowrap; }
 .hc-tip strong { grid-column: 1 / -1; font: 700 14px/1.3 var(--f-sign); letter-spacing: .05em; text-transform: uppercase; color: var(--lamp); }
 .hc-tip span { color: var(--mute); } .hc-tip b { font-weight: 600; text-align: right; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--mute); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 15px; color: var(--snow-edge); }
 .legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; }
 table { border-collapse: collapse; width: 100%; }
 th, td { padding: 8px 8px; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; }
@@ -356,7 +383,7 @@ td .src-tag { color: var(--dim); font-size: 12px; margin-left: 6px; }
 .detailed b { font: 700 16px var(--f-sign); letter-spacing: .02em; }
 .detailed span { max-width: 75ch; }
 
-.cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+.cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 16px; }
 .cam { margin: 0; display: grid; gap: 8px; }
 .cam .img { aspect-ratio: 16/9; background: var(--night-2); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; display: grid; place-items: center; color: var(--mute); font-size: 13px; text-align: center; max-width: 100%; }
 .cam img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
@@ -377,7 +404,7 @@ dialog.viewer .vact a { color: #cfe3ff; }
 .vid-play { display: inline-flex; align-items: center; min-height: 24px; background: none; border: 0; padding: 0; color: var(--ice); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .vid-play:hover { color: var(--snow); }
 
-.report-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0; border-top: 1px solid var(--rule); }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 0; border-top: 1px solid var(--rule); }
 .report-grid .kv { padding: 10px 12px 12px 0; border-bottom: 1px solid var(--rule); display: grid; gap: 2px; }
 .kv .k { font: 600 13px/1.2 var(--f-sign); letter-spacing: .1em; text-transform: uppercase; color: var(--lamp); }
 .kv .v { font: 800 30px/1.05 var(--f-sign); }
@@ -421,7 +448,7 @@ dialog.viewer .vact a { color: #cfe3ff; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .err { color: var(--bad); font-size: 14px; margin: 0; }
 .empty { color: var(--mute); font-size: 14px; margin: 0; }
-.cols2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
+.cols2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 28px; }
 footer { color: var(--dim); font-size: 13px; padding-block: 20px 32px; padding-left: var(--gutter); padding-right: var(--gutter-r); border-top: 1px solid var(--rule); }
 footer p { max-width: 90ch; margin: 0 0 6px; }
 
@@ -437,12 +464,19 @@ footer p { max-width: 90ch; margin: 0 0 6px; }
 @media (max-width: 820px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   aside, .search, .status .lbl { display: none; }
+  .switch { display: none; }
+  .findbtn { display: flex; flex: 1 1 auto; min-width: 0; max-width: 360px; align-items: center; gap: 8px; background: var(--night-2); border: 1px solid var(--rule-2); border-radius: 8px; padding: 7px 12px; font-weight: 600; font-size: 15px; color: var(--snow); text-align: left; }
+  .findbtn svg { width: 16px; height: 16px; flex: none; color: var(--mute); }
+  .fb-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+@media (max-width: 420px) { .brand .word { display: none; } }
 @media (max-width: 560px) {
   .brand .word small { display: none; }
   .brand .word { font-size: 23px; }
   .brand .mark { width: 30px; height: 30px; }
   .switch select { max-width: 48vw; }
+  .topbar { gap: 8px; }
+  .switch { flex: 1 1 auto; min-width: 0; } .switch select { width: 100%; max-width: none; }
   .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .seg button { white-space: nowrap; }
   .rrow, .rank-head { grid-template-columns: 20px minmax(0, 1fr) 54px 70px; gap: 8px; }
@@ -458,6 +492,7 @@ footer p { max-width: 90ch; margin: 0 0 6px; }
     <span class="word"><span>NFO<span class="pd">PD</span></span><small>No Friends On Powder Days</small></span>
   </a>
   <label class="switch"><span class="visually-hidden" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Resort</span><select id="resort-switch" aria-label="Choose resort"></select><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></label>
+  <button class="findbtn" id="find-btn" type="button" aria-haspopup="dialog" aria-controls="finder"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.6 12.6L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="fb-l">Find a resort</span></button>
   <div class="search">
     <input id="q" type="search" placeholder="Find a resort" autocomplete="off" aria-label="Find a resort">
     <div class="search-results" id="qres" hidden></div>
@@ -465,6 +500,7 @@ footer p { max-width: 90ch; margin: 0 0 6px; }
   <div class="status" id="status"><span class="dot" id="sdot"></span><span class="lbl" id="slabel">Starting</span></div>
   <button class="iconbtn" id="feedback" type="button" aria-label="Send feedback" title="Send feedback" hidden><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-5.5L7 16.5v-3H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
   <button class="iconbtn" id="install" type="button" aria-label="Install NFOPD as an app" title="Install app" hidden><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <button class="iconbtn textsize" id="textsize" type="button" aria-label="Text size" title="Text size"><span class="ts-glyph" aria-hidden="true"><small>A</small>A</span></button>
   <button class="iconbtn" id="refresh" type="button" aria-label="Refresh data" title="Refresh data"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.2h-3.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </header>
 <div class="banner" id="banner" hidden></div>
@@ -477,6 +513,11 @@ footer p { max-width: 90ch; margin: 0 0 6px; }
   <p>Model snowfall is worked out hour by hour from each model's liquid precipitation at the mountain's elevation. NWS snowfall is shown as issued. <a href="https://nfopd.vercel.app/methods" target="_blank" rel="noopener">How NFOPD calculates its forecasts</a>.</p>
   <p><a href="/compare">How NFOPD compares with OpenSnow</a> · <a href="https://github.com/jmcdannel/nfopd" target="_blank" rel="noopener">Source on GitHub</a></p>
 </footer>
+<dialog class="finder" id="finder" aria-labelledby="finder-h">
+  <div class="finder-bar"><h2 id="finder-h" class="sr-only">Find a resort</h2><input id="fq" type="search" placeholder="Find a resort" autocomplete="off" aria-label="Find a resort"><button class="btn" type="button" id="finder-close">Close</button></div>
+  <div class="search-results" id="fres"></div>
+  <label class="finder-browse">Browse by region<select id="fsel"></select></label>
+</dialog>
 <dialog class="viewer" id="viewer"><div class="vbar"><span id="vcap"></span><span class="vact"><a id="vyt" target="_blank" rel="noopener" hidden>Open on YouTube</a><button class="btn" type="button" id="vclose">Close</button></span></div><div id="vbody"></div></dialog>
 
 <script type="application/json" id="pl-snapshot">{}</script>
@@ -1651,6 +1692,19 @@ async function snotelStations() {
   });
 }
 function km(a1, o1, a2, o2) { const R = 6371, dA = (a2 - a1) * Math.PI / 180, dO = (o2 - o1) * Math.PI / 180; const x = Math.sin(dA / 2) ** 2 + Math.cos(a1 * Math.PI / 180) * Math.cos(a2 * Math.PI / 180) * Math.sin(dO / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+// near:pure-start
+// Nearest resorts to a point, closest first. Map-pin spots aren't resorts.
+function nearest(pt, list, n) {
+  return list.filter(r => !r.spot).map(r => ({ r, km: km(pt.lat, pt.lon, r.lat, r.lon) })).sort((a, b) => a.km - b.km).slice(0, n);
+}
+function distLabel(d, imperial) { const v = imperial ? d / 1.609344 : d; return v < 1 ? `<1 ${imperial ? 'mi' : 'km'}` : `${Math.round(v)} ${imperial ? 'mi' : 'km'}`; }
+function useMiles(country, lang) { return country ? country === 'US' : lang === 'en-US'; }
+// New visitors start with no favorites. Returning visitors who never saved any keep the old Tamarack and Brundage defaults.
+function initialFavs(saved, returning) {
+  if (Array.isArray(saved)) return { favs: saved, seed: false };
+  return { favs: returning ? ['tamarack', 'brundage'] : [], seed: true }; // saved either way, so later visits read the saved list
+}
+// near:pure-end
 async function getSnotel(r) {
   return memo('snotel:' + r.id, 30 * MIN, async () => {
     const list = await snotelStations();
@@ -1814,7 +1868,8 @@ async function getVerify(r) {
     const ymd = x => x.toISOString().slice(0, 10);
     const pj = await Net.json(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(sn.station.triplet)}&elements=PREC&duration=DAILY&beginDate=${ymd(new Date(Date.now() - 34 * DAY))}&endDate=${ymd(new Date())}`);
     const pv = (pj[0]?.data?.[0]?.values || []).filter(v => v.value != null);
-    const obs = {}; for (let i = 0; i + 1 < pv.length; i++) { const g = pv[i + 1].value - pv[i].value; if (g >= 0 && g < 5) obs[pv[i].date.slice(0, 10)] = g; }
+    // NRCS daily values are end-of-day readings (a date's value matches the next midnight's hourly), so a day's water is its value minus the day before.
+    const obs = {}; for (let i = 0; i + 1 < pv.length; i++) { const g = pv[i + 1].value - pv[i].value; if (g >= 0 && g < 5) obs[pv[i + 1].date.slice(0, 10)] = g; }
     const ids = { ncep_nbm_conus: 'nbm', ncep_hrrr_conus: 'hrrr', gfs_seamless: 'gfs', ecmwf_ifs025: 'ecmwf', gem_seamless: 'gem', icon_seamless: 'icon', ncep_rrfs_conus: 'rrfs', ecmwf_aifs025_single: 'aifs' }, leads = [1, 3, 5];
     const d = await Net.json(`https://previous-runs-api.open-meteo.com/v1/forecast?latitude=${sn.station.lat}&longitude=${sn.station.lon}&hourly=${leads.map(l => 'precipitation_previous_day' + l).join(',')}&models=${Object.keys(ids).join(',')}&past_days=31&forecast_days=1&timezone=auto&precipitation_unit=inch`);
     const fc = {};
@@ -1833,7 +1888,7 @@ async function getVerify(r) {
       return { n: rows.length, mae: sum(rows.map(([f, o]) => Math.abs(f - o))) / rows.length, bias: so >= 0.1 ? (sf - so) / so : null, storms: storms.length, caught: storms.filter(x => x[0] >= 0.08).length, falseAlarms: rows.filter(([f, o]) => f >= 0.15 && o < 0.03).length };
     };
     const table = {}; for (const id of ['blend', ...Object.values(ids)]) table[id] = Object.fromEntries(leads.map(l => [l, score(id, l)]));
-    const depth = {}; (sn.daily || []).forEach((x, i, a) => { if (i + 1 < a.length && x.depth != null && a[i + 1].depth != null) depth[x.d.slice(0, 10)] = Math.max(0, a[i + 1].depth - x.depth); });
+    const depth = {}; (sn.daily || []).forEach((x, i, a) => { if (i + 1 < a.length && x.depth != null && a[i + 1].depth != null) depth[a[i + 1].d.slice(0, 10)] = Math.max(0, a[i + 1].depth - x.depth); });
     return { station: sn.station, days: days.map(day => ({ d: day, o: round(obs[day], 2), snow: depth[day] ?? null, f1: round(fc.blend[1]?.[day], 2), f3: round(fc.blend[3]?.[day], 2), f5: round(fc.blend[5]?.[day], 2) })), table };
   });
 }
@@ -1965,7 +2020,7 @@ function dailyChart(days, { title = 'Daily snowfall' } = {}) {
     s += `<text x="${cx}" y="${H_ - padB + 18}" text-anchor="middle" font-size="12" font-weight="${d.today ? 700 : 600}" fill="${d.today ? 'var(--lamp)' : 'var(--mute)'}">${lab.dow.toUpperCase()}</text><text x="${cx}" y="${H_ - padB + 32}" text-anchor="middle" font-size="12" fill="var(--dim)">${lab.dom}</text>`;
   });
   const ti = days.findIndex(d => d.today), tx = ti > 0 ? padL + ti * (bw + gap) - 60 : 0;
-  return `<div class="chart-scroll" data-scroll="${Math.max(0, tx)}">${s}</svg></div>`;
+  return `<div class="chart-scroll" data-scroll="${Math.max(0, tx)}" tabindex="0" role="region" aria-label="${esc(title)} chart, scrolls sideways">${s}</svg></div>`;
 }
 function niceStep(max) { for (const s of [1, 2, 3, 4, 6, 12, 18, 24, 36]) if (max / s <= 5) return s; return 48; }
 // The hourly forecast as four stacked charts that share one time axis: snowfall, temperature, snow level, wind.
@@ -2061,8 +2116,12 @@ function wxIcon(text, day) {
 // ---------------------------------------------------------------- app state
 const SORTS = [['n24', 'Next 24h'], ['n5', 'Next 5 days'], ['n10', 'Days 6–10'], ['n15', 'Days 11–15'], ['p24', 'Last 24h'], ['p7', 'Last 7 days']];
 const state = { route: { view: 'home' }, region: store.get('region2', 'West'), rankLimit: 40, sort: store.get('sort', 'n5'), elev: store.get('elev', 'summit'),
-  favs: store.get('favs', ['tamarack', 'brundage']), current: store.get('current', 'tamarack'), finder: null };
+  favs: [], current: store.get('current', 'tamarack'), finder: null };
 if (!RBYID[state.current]) state.current = 'tamarack';
+{ // Favorites: see initialFavs. "Returning" means this browser has saved any NFOPD setting before.
+  let returning = false; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('pl:') && k !== 'pl:favs' && k !== 'pl:textSize') { returning = true; break; } } } catch { /* storage off */ }
+  const f = initialFavs(store.get('favs', null), returning); state.favs = f.favs; if (f.seed) store.set('favs', f.favs);
+}
 const WEST = GROUPS.West;
 // Regions with an NFOPD Daily (the list in api/_daily.js).
 const DAILY = [...WEST, 'Northeast', 'Southeast', 'Quebec', 'France', 'Switzerland', 'Austria', 'Italy', 'Scandinavia', 'Japan', 'New Zealand', 'South America'];
@@ -2072,6 +2131,36 @@ const regionList = g => GROUPS[g] || [g];
 if (!GROUPS[state.region] && !REGIONS.includes(state.region)) state.region = 'West';
 function setStatus(kind, label) { $('#sdot').className = 'dot ' + kind; $('#slabel').textContent = label; }
 function isFav(id) { return state.favs.includes(id); }
+// ---------------------------------------------------------------- near me
+// Where the visitor is, kept in memory only (never stored): precise when they allow it, otherwise approximate
+// from the website's /api/where (Vercel's IP location). Listeners redraw on the 'nearme' event.
+const Near = { loc: null, p: null, busy: false, err: '' };
+const nearChanged = () => document.dispatchEvent(new Event('nearme'));
+function preciseLoc() {
+  return new Promise(res => { if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lon: p.coords.longitude, precise: true }), () => res(null), { enableHighAccuracy: false, maximumAge: 600000, timeout: 10000 }); });
+}
+function setNear(loc) { if (loc) { loc.country ??= Near.loc?.country; Near.loc = loc; nearChanged(); } return Near.loc; }
+function whereAmI() {
+  if (Near.loc) return Promise.resolve(Near.loc);
+  if (Net.mode === 'starting') return Promise.resolve(null);
+  return Near.p ||= (async () => {
+    let granted = false; try { granted = (await navigator.permissions?.query({ name: 'geolocation' }))?.state === 'granted'; } catch { /* no Permissions API */ }
+    let loc = granted ? await preciseLoc() : null;
+    if (!loc && Net.mode === 'proxy' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+      try { const j = await (await fetchT('/api/where', 5000)).json(); if (Number.isFinite(j.lat) && Number.isFinite(j.lon)) loc = { lat: j.lat, lon: j.lon, precise: false, label: [j.city, j.region].filter(Boolean).join(', '), country: j.country }; } catch { /* no approximate location */ }
+    }
+    return setNear(loc);
+  })();
+}
+async function askPrecise() {
+  Near.busy = true; Near.err = ''; nearChanged();
+  const loc = await preciseLoc(); Near.busy = false;
+  if (!loc) { Near.err = 'Location is off or unavailable on this device.'; nearChanged(); return null; }
+  return setNear(loc);
+}
+const nearList = n => Near.loc ? nearest(Near.loc, RESORTS, n) : [];
+const nearDist = d => distLabel(d, useMiles(Near.loc?.country, navigator.language));
 function toggleFav(id) { state.favs = isFav(id) ? state.favs.filter(x => x !== id) : [...state.favs, id]; store.set('favs', state.favs); renderSide(); updateBadge(); }
 function starBtn(r) { const on = isFav(r.id); return `<button type="button" class="star" data-star="${r.id}" aria-pressed="${on}" aria-label="Favorite ${esc(r.name)}" title="${on ? 'Remove from favorites' : 'Add to favorites'}">${on ? ICON.starOn : ICON.star}</button>`; }
 // A revised forecast never vanishes: the figure first seen yesterday stays visible, struck, beside today's.
@@ -2109,6 +2198,7 @@ function renderSide() {
   const sel = $('#resort-switch');
   if (!sel.options.length) sel.innerHTML = '<option value="">All resorts</option>' + REGIONS.map(g => `<optgroup label="${esc(g)}">${RESORTS.filter(r => r.region === g).sort((a, b) => a.name.localeCompare(b.name)).map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</optgroup>`).join('');
   sel.value = state.route.id || '';
+  $('#find-btn .fb-l').textContent = RBYID[state.route.id]?.name || 'Find a resort';
 }
 $('#resort-switch').onchange = e => {
   const id = e.target.value;
@@ -2216,7 +2306,7 @@ async function renderHero(el, r, opts = {}) {
       <p class="call">${esc(call)}</p>
       <div class="facts">${facts}</div>
     </div>
-    ${strip ? `<div class="hero-foot"><div class="days5" aria-label="Next five days, NFOPD blend">${strip}</div></div>` : ''}`;
+    ${strip ? `<div class="hero-foot"><div class="days5" role="group" aria-label="Next five days, NFOPD blend">${strip}</div></div>` : ''}`;
 }
 
 // ---------------------------------------------------------------- Home
@@ -2243,7 +2333,7 @@ function renderHome(main) {
         <p class="hero-sub">Where it's snowing across North America and the world's big mountains, from NOAA, the models and the resorts themselves. Pick a resort for its full forecast, odds, snow report and cams.</p>
       </div>
     </header>
-    <section class="favs" aria-labelledby="favs-h"><h2 class="home-h" id="favs-h">Favorites</h2><div class="favstrip" id="favstrip"></div></section>
+    <section class="favs" aria-labelledby="favs-h"><h2 class="home-h" id="favs-h">Favorites</h2><div class="favstrip" id="favstrip"></div><div id="near-note" aria-live="polite"></div></section>
     <section class="sec" id="home-daily">
       <div class="sec-head"><h2>NFOPD Daily</h2><span class="src">AI-written from forecaster discussions and the models · updates a few times a day</span></div>
       <div class="daily-pick" role="group" aria-label="Region">${dailyChips()}</div>
@@ -2347,17 +2437,34 @@ function heroMotion() {
   heroWatch = new IntersectionObserver(es => box.classList.toggle('off', !es[0].isIntersecting));
   heroWatch.observe(hero);
 }
+// Under the home cards: where "closest" came from, or a way to share location.
+function drawNearNote(hasFavs) {
+  const el = $('#near-note'); if (!el) return;
+  const ask = label => `<button type="button" class="${label === 'Use my location' ? 'btn' : 'linkbtn'}" data-near-ask${Near.busy ? ' disabled' : ''}>${Near.busy ? 'Finding you…' : label}</button>`;
+  const err = Near.err ? ` <span class="err">${esc(Near.err)}</span>` : '';
+  el.innerHTML = hasFavs ? '' : Near.loc
+    ? `<p class="near-note">${Near.loc.precise ? 'Near your location' : `Near ${esc(Near.loc.label || 'you')} (approximate)`}${Near.loc.precise ? '' : ' · ' + ask('Use my precise location')}${err}</p>`
+    : `<div class="near-ask">${ask('Use my location')}<span class="empty">to see the resorts closest to you, or star a resort to pin it here.</span>${err}</div>`;
+}
+document.addEventListener('nearme', () => drawFavStrip());
+document.addEventListener('click', e => { if (e.target.closest('[data-near-ask]')) askPrecise(); });
 function drawFavStrip() {
   const el = $('#favstrip'); if (!el) return;
-  const f = state.finder || {}, favs = state.favs.map(id => RBYID[id]).filter(Boolean);
+  const f = state.finder || {}, mine = state.favs.map(id => RBYID[id]).filter(Boolean);
+  // No favorites: show the closest resorts instead (approximate location needs no prompt).
+  const near = mine.length ? [] : nearList(3), favs = mine.length ? mine : near.map(x => x.r), dist = Object.fromEntries(near.map(x => [x.r.id, x.km]));
+  $('#favs-h').textContent = mine.length || !Near.loc ? 'Favorites' : 'Closest to you';
+  drawNearNote(mine.length > 0);
+  if (!mine.length && !Near.loc) whereAmI();
+  const need = [...new Set(favs.filter(r => !f[r.id] && !r.spot).map(r => r.region))]; if (need.length && Net.mode !== 'starting') loadRegions(need);
   const bars = (arr, top) => `<span class="fav-bars" aria-hidden="true">${arr.map(v => `<i style="--h:${Math.round(Math.min(1, (v || 0) / top) * 100)}%"></i>`).join('')}</span>`;
   el.innerHTML = favs.length ? favs.map(r => {
-    const x = f[r.id], head = `<span class="fav-n">${ICON.favDot}${esc(r.name)}<span class="fav-st">${esc(r.spot ? '' : (isWorld(r) ? COUNTRY_NAME[r.country] || r.country : r.state) + ' · ')}${fmtFt(r.summit)} ft</span></span>`;
+    const x = f[r.id], head = `<span class="fav-n">${ICON.favDot}${esc(r.name)}<span class="fav-st">${esc(r.spot ? '' : (isWorld(r) ? COUNTRY_NAME[r.country] || r.country : r.state) + ' · ')}${fmtFt(r.summit)} ft${dist[r.id] != null ? ' · ' + nearDist(dist[r.id]) : ''}</span></span>`;
     if (!x) return `<a class="fav-card" href="#${r.id}">${head}<span class="fav-wait">Loading forecast</span></a>`;
     const fut = x.days.slice(x.today, x.today + 15), top = Math.max(6, ...fut);
     const blk = (k, v, arr) => `<span class="fav-b"><span class="tl-k">${k}</span><b>${fmtIn(v)}"</b>${bars(arr, top)}</span>`;
     return `<a class="fav-card" href="#${r.id}">${head}<span class="fav-row"><span class="fav-now" data-now="${esc(r.id)}"><span class="tl-k">Last 24h</span><b>${fmtIn(x.p24)}"</b><span class="fav-src">Model</span></span>${blk('Next 1–5', x.n5, fut.slice(0, 5))}${blk('6–10', x.n10, fut.slice(5, 10))}${blk('11–15', x.n15, fut.slice(10, 15))}</span></a>`;
-  }).join('') : `<p class="empty">Star a resort to pin it here.</p>`;
+  }).join('') : '';
   // Swap each card's model estimate for what the resort or the nearest SNOTEL gauge measured, when there is one.
   for (const r of favs) fav24(r).then(n => {
     const box = el.querySelector(`[data-now="${CSS.escape(r.id)}"]`); if (!box || n.v == null) return;
@@ -2702,19 +2809,19 @@ function hitTag(f, o) {
   return close ? ' <span class="pill good" style="font-size:11px;padding:0 6px">close</span>' : f > o ? ' <span class="pill warn" style="font-size:11px;padding:0 6px">too wet</span>' : ' <span class="pill bad" style="font-size:11px;padding:0 6px">too dry</span>';
 }
 function accChart(days) {
-  const bw = 16, gap = 6, padL = 40, padR = 10, padT = 12, padB = 30, Hh = 170, W = padL + padR + days.length * (bw + gap);
+  const bw = 16, gap = 6, padL = 52, padR = 10, padT = 14, padB = 34, Hh = 200, W = padL + padR + days.length * (bw + gap);
   const top = Math.max(0.4, ...days.map(d => Math.max(d.o ?? 0, d.f1 ?? 0, d.f3 ?? 0)));
   const max = Math.ceil(top * 4) / 4, y = v => padT + (Hh - padT - padB) * (1 - Math.min(v, max) / max);
   let s = `<svg role="img" aria-label="Measured versus forecast precipitation, last 30 days" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}">`;
-  for (const v of [0, max / 2, max]) s += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--dim)">${round(v, 2)}"</text>`;
+  for (const v of [0, max / 2, max]) s += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(${v ? '--rule-2' : '--mute'})"/><text x="${padL - 8}" y="${y(v) + 5}" text-anchor="end" font-size="14" fill="var(--mute)">${round(v, 2)}"</text>`;
   const cx = i => padL + i * (bw + gap) + gap / 2 + bw / 2;
   days.forEach((d, i) => {
-    s += `<rect x="${cx(i) - bw / 2}" y="${y(d.o || 0)}" width="${bw}" height="${y(0) - y(d.o || 0)}" rx="2" fill="var(--snow)" opacity=".85"><title>${dayLabel(d.d).md}: measured ${d.o}"${d.f1 != null ? `, 1-day forecast ${d.f1}"` : ''}${d.f3 != null ? `, 3-day forecast ${d.f3}"` : ''}</title></rect>`;
-    if (i % 5 === 0) s += `<text x="${cx(i)}" y="${Hh - 10}" text-anchor="middle" font-size="12" fill="var(--mute)">${dayLabel(d.d).md}</text>`;
+    s += `<rect x="${cx(i) - bw / 2}" y="${y(d.o || 0)}" width="${bw}" height="${y(0) - y(d.o || 0)}" rx="2" fill="var(--snow)"><title>${dayLabel(d.d).md}: measured ${d.o}"${d.f1 != null ? `, 1-day forecast ${d.f1}"` : ''}${d.f3 != null ? `, 3-day forecast ${d.f3}"` : ''}</title></rect>`;
+    if (i % 5 === 0) s += `<text x="${cx(i)}" y="${Hh - 10}" text-anchor="middle" font-size="14" fill="var(--snow-edge)">${dayLabel(d.d).md}</text>`;
   });
-  s += `<path d="${days.map((d, i) => d.f3 == null ? '' : `${i && days[i - 1].f3 != null ? 'L' : 'M'}${cx(i)} ${y(d.f3)}`).join('')}" fill="none" stroke="var(--blaze)" stroke-width="2"/>`;
-  days.forEach((d, i) => { if (d.f1 != null) s += `<circle cx="${cx(i)}" cy="${y(d.f1)}" r="3.5" fill="var(--lamp)" stroke="var(--night)"/>`; });
-  return `<div class="chart-scroll" data-scroll="${W}">${s}</svg></div>`;
+  s += `<path d="${days.map((d, i) => d.f3 == null ? '' : `${i && days[i - 1].f3 != null ? 'L' : 'M'}${cx(i)} ${y(d.f3)}`).join('')}" fill="none" stroke="var(--blaze)" stroke-width="3"/>`;
+  days.forEach((d, i) => { if (d.f1 != null) s += `<circle cx="${cx(i)}" cy="${y(d.f1)}" r="4.5" fill="var(--lamp)" stroke="var(--night)" stroke-width="1.5"/>`; });
+  return `<div class="chart-scroll" data-scroll="${W}" tabindex="0" role="region" aria-label="Track record chart, scrolls sideways">${s}</svg></div>`;
 }
 
 async function tabNoaa(el, r) {
@@ -2742,7 +2849,7 @@ async function tabNoaa(el, r) {
   const f = fc.value;
   if (!f) { fill('n-7day', errBox('NWS 7-day forecast', fc.reason)); fill('n-detail', ''); }
   else {
-    fill('n-7day', `<div class="periods">${f.periods.map(p => `<div class="period ${p.day ? '' : 'night'}"><div class="pname">${esc(p.name)}</div>${wxIcon(p.short, p.day)}<div class="pshort">${esc(p.short)}</div><div class="ptemp ${p.day ? 'hi' : 'lo'}">${p.day ? 'High' : 'Low'} ${esc(p.t)}°</div>${p.pop ? `<div class="tiny mute">${p.pop}% precip</div>` : ''}</div>`).join('')}</div>
+    fill('n-7day', `<div class="periods" tabindex="0" role="region" aria-label="Forecast periods, scroll sideways">${f.periods.map(p => `<div class="period ${p.day ? '' : 'night'}"><div class="pname">${esc(p.name)}</div>${wxIcon(p.short, p.day)}<div class="pshort">${esc(p.short)}</div><div class="ptemp ${p.day ? 'hi' : 'lo'}">${p.day ? 'High' : 'Low'} ${esc(p.t)}°</div>${p.pop ? `<div class="tiny mute">${p.pop}% precip</div>` : ''}</div>`).join('')}</div>
       <p class="mute small" style="margin:0">Point forecast for ${r.flat.toFixed(3)}, ${r.flon.toFixed(3)} at ${fmtFt(f.elev)} ft${pts.value ? `, ${esc(pts.value.city)} ${esc(pts.value.st)} area, NWS ${esc(pts.value.cwa)}` : ''} · issued ${esc(fmtTime(f.updated, tz))}</p>`);
     fill('n-detail', `<div class="detailed">${f.periods.map(p => `<div><b>${esc(p.name)}</b><span>${esc(p.detail)}</span></div>`).join('')}</div>`);
   }
@@ -2761,7 +2868,7 @@ async function tabEccc(el, r) {
   let e;
   try { e = await pointForecast(r); } catch (err) { fill('n-7day', errBox('Point forecast', err)); fill('n-detail', ''); return; }
   const al = $('#n-alerts'); if (al) al.innerHTML = e.warnings.map(a => `<details class="alert" open><summary>${esc(a.event)} · ${esc(a.sender)}</summary><pre>${esc(a.headline)}</pre></details>`).join('');
-  fill('n-7day', `<div class="periods">${e.periods.map(p => `<div class="period ${p.day ? '' : 'night'}"><div class="pname">${esc(p.name)}</div>${wxIcon(p.short || p.detail, p.day)}<div class="pshort">${esc(p.short)}</div><div class="ptemp ${p.day ? 'hi' : 'lo'}">${p.day ? 'High' : 'Low'} ${p.t ?? '–'}°</div>${p.pop ? `<div class="tiny mute">${p.pop}% precip</div>` : ''}</div>`).join('')}</div>
+  fill('n-7day', `<div class="periods" tabindex="0" role="region" aria-label="Forecast periods, scroll sideways">${e.periods.map(p => `<div class="period ${p.day ? '' : 'night'}"><div class="pname">${esc(p.name)}</div>${wxIcon(p.short || p.detail, p.day)}<div class="pshort">${esc(p.short)}</div><div class="ptemp ${p.day ? 'hi' : 'lo'}">${p.day ? 'High' : 'Low'} ${p.t ?? '–'}°</div>${p.pop ? `<div class="tiny mute">${p.pop}% precip</div>` : ''}</div>`).join('')}</div>
     <p class="mute small" style="margin:0">${e.model ? `A model forecast for the summit, not an official one: ${esc(COUNTRY_NAME[r.country] || r.country)}'s weather service isn't connected yet.` : `Forecast for ${esc(e.city)}, ${e.km} km from the resort and lower in the valley, so mountain temperatures run colder.`} ${httpsUrl(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Open on ${e.model ? 'meteoblue' : 'weather.gc.ca'} ${ICON.out}</a>` : ''}</p>`);
   fill('n-detail', `<div class="detailed">${e.periods.filter(p => p.detail).map(p => `<div><b>${esc(p.name)}</b><span>${esc(p.detail)}</span></div>`).join('')}</div>`);
 }
@@ -3078,18 +3185,47 @@ function afdHtml(text) {
 }
 
 // ---------------------------------------------------------------- search
-(() => {
-  const q = $('#q'), res = $('#qres'); let sel = 0, hits = [];
-  const draw = () => { res.hidden = !hits.length; res.innerHTML = hits.map((r, i) => `<a href="#${r.id}" class="${i === sel ? 'sel' : ''}"><span>${esc(r.name)}</span><span class="mute small">${esc(r.state)}</span></a>`).join(''); };
-  q.oninput = () => { const s = q.value.trim().toLowerCase(); sel = 0; hits = s ? RESORTS.filter(r => (r.name + ' ' + r.state + ' ' + r.region).toLowerCase().includes(s)).slice(0, 8) : []; draw(); };
-  q.onkeydown = e => {
-    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); draw(); e.preventDefault(); }
-    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); draw(); e.preventDefault(); }
-    else if (e.key === 'Enter' && hits[sel]) { location.hash = hits[sel].id; q.value = ''; hits = []; draw(); q.blur(); }
-    else if (e.key === 'Escape') { q.value = ''; hits = []; draw(); }
+// One search for the header box (desktop) and the Find panel (phones and tablets). Empty: the resorts near you
+// (and, in the panel, favorites). Typing: matching resorts. Arrow keys and Enter pick, as before.
+function searchBox(q, res, { panel = false, done = () => {} } = {}) {
+  let sel = 0, items = [];
+  const link = (x, i) => `<a href="#${x.r.id}" class="${i === sel ? 'sel' : ''}"><span>${esc(x.r.name)}</span><span class="mute small">${esc(x.km != null ? nearDist(x.km) : x.r.state)}</span></a>`;
+  const draw = () => {
+    const s = q.value.trim().toLowerCase();
+    if (s) {
+      items = RESORTS.filter(r => (r.name + ' ' + r.state + ' ' + r.region).toLowerCase().includes(s)).slice(0, panel ? 20 : 8).map(r => ({ r }));
+      res.innerHTML = items.map(link).join('') || `<p class="sr-empty">No resorts match “${esc(q.value.trim())}”.</p>`;
+    } else {
+      const near = nearList(6), favs = panel ? state.favs.map(id => RBYID[id]).filter(Boolean).map(r => ({ r })) : [];
+      items = [...near, ...favs]; let i = 0;
+      const ask = Near.loc?.precise ? '' : `<button type="button" class="sr-ask" data-near-ask${Near.busy ? ' disabled' : ''}>${Near.busy ? 'Finding you…' : Near.loc ? 'Use my precise location' : 'Use my location'}</button>`;
+      res.innerHTML = `<div class="sr-h">Near you${Near.loc && !Near.loc.precise ? ' (approximate)' : ''}</div>${near.map(x => link(x, i++)).join('')}${ask}${Near.err ? `<p class="sr-empty err">${esc(Near.err)}</p>` : ''}`
+        + (favs.length ? `<div class="sr-h">Favorites</div>${favs.map(x => link(x, i++)).join('')}` : '');
+    }
+    res.hidden = !panel && document.activeElement !== q;
   };
-  res.onclick = () => { q.value = ''; hits = []; draw(); };
-  q.onblur = () => setTimeout(() => { hits = []; draw(); }, 150);
+  const finish = () => { q.value = ''; sel = 0; if (!panel) { res.hidden = true; q.blur(); } done(); };
+  q.onfocus = () => { if (!q.value.trim()) whereAmI(); draw(); };
+  q.oninput = () => { sel = 0; draw(); };
+  q.onkeydown = e => {
+    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, items.length - 1); draw(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); draw(); e.preventDefault(); }
+    else if (e.key === 'Enter' && items[sel]) { location.hash = items[sel].r.id; finish(); }
+    else if (e.key === 'Escape' && !panel) { q.value = ''; q.blur(); }
+  };
+  res.addEventListener('mousedown', e => e.preventDefault()); // keep focus in the box so a click on a result lands
+  res.addEventListener('click', e => { if (e.target.closest('a')) finish(); });
+  if (!panel) q.onblur = () => { res.hidden = true; };
+  document.addEventListener('nearme', () => { if (panel ? q.closest('dialog').open : document.activeElement === q) draw(); });
+  return { draw };
+}
+(() => {
+  searchBox($('#q'), $('#qres'));
+  const d = $('#finder'), btn = $('#find-btn'), fsel = $('#fsel'), box = searchBox($('#fq'), $('#fres'), { panel: true, done: () => d.close() });
+  btn.onclick = () => { fsel.innerHTML = $('#resort-switch').innerHTML; fsel.value = state.route.id || ''; d.showModal(); whereAmI(); box.draw(); $('#fq').focus(); };
+  $('#finder-close').onclick = () => d.close();
+  d.addEventListener('close', () => { $('#fq').value = ''; btn.focus(); });
+  fsel.onchange = () => { const id = fsel.value; d.close(); if (id) { state.current = id; store.set('current', id); } location.hash = id || 'home'; };
 })();
 
 // ---------------------------------------------------------------- modes & boot
@@ -3110,6 +3246,17 @@ function banner(html) { const b = $('#banner'); b.innerHTML = html; b.hidden = !
     else banner('<p>To install NFOPD on iPhone or iPad, tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>');
   };
 })();
+// Text size: normal, larger, largest. Remembered on this device.
+const TEXT_SIZES = [[1, 'Normal'], [1.15, 'Larger'], [1.3, 'Largest']];
+let textSize = Math.min(TEXT_SIZES.length - 1, Math.max(0, store.get('textSize', 0) | 0));
+function applyTextSize() {
+  const [z, name] = TEXT_SIZES[textSize], next = TEXT_SIZES[(textSize + 1) % TEXT_SIZES.length][1], b = $('#textsize');
+  document.documentElement.style.setProperty('--text-zoom', z);
+  b.dataset.size = textSize; b.title = `Text size: ${name}. Click for ${next.toLowerCase()}.`;
+  b.setAttribute('aria-label', `Text size: ${name}. Activate for ${next.toLowerCase()}.`);
+}
+applyTextSize();
+$('#textsize').onclick = () => { textSize = (textSize + 1) % TEXT_SIZES.length; store.set('textSize', textSize); applyTextSize(); };
 $('#refresh').onclick = () => { if (Net.mode === 'snapshot') return; MEM.clear(); Disk.open().then(db => { try { db?.transaction('kv', 'readwrite').objectStore('kv').clear(); } catch { /* ignore */ } }).finally(() => { state.finderRegions = new Set(); FAV24.clear(); delete $('#main').dataset.resort; route(); }); };
 window.addEventListener('hashchange', route);
 
