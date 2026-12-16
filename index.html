@@ -1794,7 +1794,7 @@ async function getVerify(r) {
     const pj = await Net.json(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(sn.station.triplet)}&elements=PREC&duration=DAILY&beginDate=${ymd(new Date(Date.now() - 34 * DAY))}&endDate=${ymd(new Date())}`);
     const pv = (pj[0]?.data?.[0]?.values || []).filter(v => v.value != null);
     const obs = {}; for (let i = 0; i + 1 < pv.length; i++) { const g = pv[i + 1].value - pv[i].value; if (g >= 0 && g < 5) obs[pv[i].date.slice(0, 10)] = g; }
-    const ids = { ncep_nbm_conus: 'nbm', gfs_seamless: 'gfs', ecmwf_ifs025: 'ecmwf', gem_seamless: 'gem', icon_seamless: 'icon', ncep_rrfs_conus: 'rrfs', ecmwf_aifs025_single: 'aifs' }, leads = [1, 3, 5];
+    const ids = { ncep_nbm_conus: 'nbm', ncep_hrrr_conus: 'hrrr', gfs_seamless: 'gfs', ecmwf_ifs025: 'ecmwf', gem_seamless: 'gem', icon_seamless: 'icon', ncep_rrfs_conus: 'rrfs', ecmwf_aifs025_single: 'aifs' }, leads = [1, 3, 5];
     const d = await Net.json(`https://previous-runs-api.open-meteo.com/v1/forecast?latitude=${sn.station.lat}&longitude=${sn.station.lon}&hourly=${leads.map(l => 'precipitation_previous_day' + l).join(',')}&models=${Object.keys(ids).join(',')}&past_days=31&forecast_days=1&timezone=auto&precipitation_unit=inch`);
     const fc = {};
     for (const [k, arr] of Object.entries(d.hourly || {})) {
@@ -2666,7 +2666,7 @@ async function accuracyPanel(r) {
   const verdict = !b3 ? 'Not enough recent data to score the forecasts yet.'
     : `Over the last ${b3.n} days, forecasts made 3 days ahead caught ${b3.caught} of ${b3.storms} storm day${b3.storms === 1 ? '' : 's'} at ${v.station.name} and ${b3.bias == null ? 'it was too dry to judge their totals' : Math.abs(b3.bias) < 0.1 ? 'came close to the measured totals' : `ran ${Math.round(Math.abs(b3.bias) * 100)}% ${b3.bias > 0 ? 'too wet (more snow than fell)' : 'too dry (less snow than fell)'}`}.`;
   const cell = x => x ? `<td><b>${x.storms ? `${x.caught}/${x.storms}` : '–'}</b><span class="src-tag">${pct(x.bias)}</span></td>` : '<td class="mute">–</td>';
-  const rows = [['blend', 'NFOPD blend'], ['nbm', 'NBM'], ['gfs', 'GFS'], ['ecmwf', 'ECMWF'], ['gem', 'GEM'], ['icon', 'ICON'], ['rrfs', 'RRFS (trial)'], ['aifs', 'ECMWF AIFS (trial)']]
+  const rows = [['blend', 'NFOPD blend'], ['nbm', 'NBM'], ['hrrr', 'HRRR'], ['gfs', 'GFS'], ['ecmwf', 'ECMWF'], ['gem', 'GEM'], ['icon', 'ICON'], ['rrfs', 'RRFS (trial)'], ['aifs', 'ECMWF AIFS (trial)']]
     .map(([id, l]) => t[id] && Object.values(t[id]).some(Boolean) ? `<tr${id === 'blend' ? ' class="blend"' : ''}><td>${l}</td>${[1, 3, 5].map(L => cell(t[id][L])).join('')}</tr>` : '').join('');
   fill('f-acc', `<p class="call" style="margin:0;max-width:62ch">${esc(verdict)}</p>${accChart(v.days)}
     <div class="legend"><span><i style="background:var(--snow)"></i>Measured at SNOTEL</span><span><i style="background:var(--lamp);border-radius:50%;width:9px;height:9px"></i>Forecast 1 day ahead</span><span><i style="background:var(--blaze);height:2px"></i>Forecast 3 days ahead</span></div>
