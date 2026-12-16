@@ -322,7 +322,7 @@ select.plain { appearance: none; background: var(--night-2) url("data:image/svg+
 .hc-tip { position: absolute; top: 2px; z-index: 2; pointer-events: none; display: grid; grid-template-columns: auto auto; gap: 2px 12px; padding: 9px 12px; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--night-2); box-shadow: 0 6px 18px rgba(0, 0, 0, .45); font-size: 13px; white-space: nowrap; }
 .hc-tip strong { grid-column: 1 / -1; font: 700 14px/1.3 var(--f-sign); letter-spacing: .05em; text-transform: uppercase; color: var(--lamp); }
 .hc-tip span { color: var(--mute); } .hc-tip b { font-weight: 600; text-align: right; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--mute); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 15px; color: var(--snow-edge); }
 .legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; }
 table { border-collapse: collapse; width: 100%; }
 th, td { padding: 8px 8px; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; }
@@ -1942,7 +1942,7 @@ function dailyChart(days, { title = 'Daily snowfall' } = {}) {
     s += `<text x="${cx}" y="${H_ - padB + 18}" text-anchor="middle" font-size="12" font-weight="${d.today ? 700 : 600}" fill="${d.today ? 'var(--lamp)' : 'var(--mute)'}">${lab.dow.toUpperCase()}</text><text x="${cx}" y="${H_ - padB + 32}" text-anchor="middle" font-size="12" fill="var(--dim)">${lab.dom}</text>`;
   });
   const ti = days.findIndex(d => d.today), tx = ti > 0 ? padL + ti * (bw + gap) - 60 : 0;
-  return `<div class="chart-scroll" data-scroll="${Math.max(0, tx)}">${s}</svg></div>`;
+  return `<div class="chart-scroll" data-scroll="${Math.max(0, tx)}" tabindex="0" role="region" aria-label="${esc(title)} chart, scrolls sideways">${s}</svg></div>`;
 }
 function niceStep(max) { for (const s of [1, 2, 3, 4, 6, 12, 18, 24, 36]) if (max / s <= 5) return s; return 48; }
 // The hourly forecast as four stacked charts that share one time axis: snowfall, temperature, snow level, wind.
@@ -2193,7 +2193,7 @@ async function renderHero(el, r, opts = {}) {
       <p class="call">${esc(call)}</p>
       <div class="facts">${facts}</div>
     </div>
-    ${strip ? `<div class="hero-foot"><div class="days5" aria-label="Next five days, NFOPD blend">${strip}</div></div>` : ''}`;
+    ${strip ? `<div class="hero-foot"><div class="days5" role="group" aria-label="Next five days, NFOPD blend">${strip}</div></div>` : ''}`;
 }
 
 // ---------------------------------------------------------------- Home
@@ -2679,19 +2679,19 @@ function hitTag(f, o) {
   return close ? ' <span class="pill good" style="font-size:11px;padding:0 6px">close</span>' : f > o ? ' <span class="pill warn" style="font-size:11px;padding:0 6px">too wet</span>' : ' <span class="pill bad" style="font-size:11px;padding:0 6px">too dry</span>';
 }
 function accChart(days) {
-  const bw = 16, gap = 6, padL = 40, padR = 10, padT = 12, padB = 30, Hh = 170, W = padL + padR + days.length * (bw + gap);
+  const bw = 16, gap = 6, padL = 52, padR = 10, padT = 14, padB = 34, Hh = 200, W = padL + padR + days.length * (bw + gap);
   const top = Math.max(0.4, ...days.map(d => Math.max(d.o ?? 0, d.f1 ?? 0, d.f3 ?? 0)));
   const max = Math.ceil(top * 4) / 4, y = v => padT + (Hh - padT - padB) * (1 - Math.min(v, max) / max);
   let s = `<svg role="img" aria-label="Measured versus forecast precipitation, last 30 days" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}">`;
-  for (const v of [0, max / 2, max]) s += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--dim)">${round(v, 2)}"</text>`;
+  for (const v of [0, max / 2, max]) s += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(${v ? '--rule-2' : '--mute'})"/><text x="${padL - 8}" y="${y(v) + 5}" text-anchor="end" font-size="14" fill="var(--mute)">${round(v, 2)}"</text>`;
   const cx = i => padL + i * (bw + gap) + gap / 2 + bw / 2;
   days.forEach((d, i) => {
-    s += `<rect x="${cx(i) - bw / 2}" y="${y(d.o || 0)}" width="${bw}" height="${y(0) - y(d.o || 0)}" rx="2" fill="var(--snow)" opacity=".85"><title>${dayLabel(d.d).md}: measured ${d.o}"${d.f1 != null ? `, 1-day forecast ${d.f1}"` : ''}${d.f3 != null ? `, 3-day forecast ${d.f3}"` : ''}</title></rect>`;
-    if (i % 5 === 0) s += `<text x="${cx(i)}" y="${Hh - 10}" text-anchor="middle" font-size="12" fill="var(--mute)">${dayLabel(d.d).md}</text>`;
+    s += `<rect x="${cx(i) - bw / 2}" y="${y(d.o || 0)}" width="${bw}" height="${y(0) - y(d.o || 0)}" rx="2" fill="var(--snow)"><title>${dayLabel(d.d).md}: measured ${d.o}"${d.f1 != null ? `, 1-day forecast ${d.f1}"` : ''}${d.f3 != null ? `, 3-day forecast ${d.f3}"` : ''}</title></rect>`;
+    if (i % 5 === 0) s += `<text x="${cx(i)}" y="${Hh - 10}" text-anchor="middle" font-size="14" fill="var(--snow-edge)">${dayLabel(d.d).md}</text>`;
   });
-  s += `<path d="${days.map((d, i) => d.f3 == null ? '' : `${i && days[i - 1].f3 != null ? 'L' : 'M'}${cx(i)} ${y(d.f3)}`).join('')}" fill="none" stroke="var(--blaze)" stroke-width="2"/>`;
-  days.forEach((d, i) => { if (d.f1 != null) s += `<circle cx="${cx(i)}" cy="${y(d.f1)}" r="3.5" fill="var(--lamp)" stroke="var(--night)"/>`; });
-  return `<div class="chart-scroll" data-scroll="${W}">${s}</svg></div>`;
+  s += `<path d="${days.map((d, i) => d.f3 == null ? '' : `${i && days[i - 1].f3 != null ? 'L' : 'M'}${cx(i)} ${y(d.f3)}`).join('')}" fill="none" stroke="var(--blaze)" stroke-width="3"/>`;
+  days.forEach((d, i) => { if (d.f1 != null) s += `<circle cx="${cx(i)}" cy="${y(d.f1)}" r="4.5" fill="var(--lamp)" stroke="var(--night)" stroke-width="1.5"/>`; });
+  return `<div class="chart-scroll" data-scroll="${W}" tabindex="0" role="region" aria-label="Track record chart, scrolls sideways">${s}</svg></div>`;
 }
 
 async function tabNoaa(el, r) {
@@ -2719,7 +2719,7 @@ async function tabNoaa(el, r) {
   const f = fc.value;
   if (!f) { fill('n-7day', errBox('NWS 7-day forecast', fc.reason)); fill('n-detail', ''); }
   else {
-    fill('n-7day', `<div class="periods">${f.periods.map(p => `<div class="period ${p.day ? '' : 'night'}"><div class="pname">${esc(p.name)}</div>${wxIcon(p.short, p.day)}<div class="pshort">${esc(p.short)}</div><div class="ptemp ${p.day ? 'hi' : 'lo'}">${p.day ? 'High' : 'Low'} ${esc(p.t)}°</div>${p.pop ? `<div class="tiny mute">${p.pop}% precip</div>` : ''}</div>`).join('')}</div>
+    fill('n-7day', `<div class="periods" tabindex="0" role="region" aria-label="Forecast periods, scroll sideways">${f.periods.map(p => `<div class="period ${p.day ? '' : 'night'}"><div class="pname">${esc(p.name)}</div>${wxIcon(p.short, p.day)}<div class="pshort">${esc(p.short)}</div><div class="ptemp ${p.day ? 'hi' : 'lo'}">${p.day ? 'High' : 'Low'} ${esc(p.t)}°</div>${p.pop ? `<div class="tiny mute">${p.pop}% precip</div>` : ''}</div>`).join('')}</div>
       <p class="mute small" style="margin:0">Point forecast for ${r.flat.toFixed(3)}, ${r.flon.toFixed(3)} at ${fmtFt(f.elev)} ft${pts.value ? `, ${esc(pts.value.city)} ${esc(pts.value.st)} area, NWS ${esc(pts.value.cwa)}` : ''} · issued ${esc(fmtTime(f.updated, tz))}</p>`);
     fill('n-detail', `<div class="detailed">${f.periods.map(p => `<div><b>${esc(p.name)}</b><span>${esc(p.detail)}</span></div>`).join('')}</div>`);
   }
@@ -2738,7 +2738,7 @@ async function tabEccc(el, r) {
   let e;
   try { e = await pointForecast(r); } catch (err) { fill('n-7day', errBox('Point forecast', err)); fill('n-detail', ''); return; }
   const al = $('#n-alerts'); if (al) al.innerHTML = e.warnings.map(a => `<details class="alert" open><summary>${esc(a.event)} · ${esc(a.sender)}</summary><pre>${esc(a.headline)}</pre></details>`).join('');
-  fill('n-7day', `<div class="periods">${e.periods.map(p => `<div class="period ${p.day ? '' : 'night'}"><div class="pname">${esc(p.name)}</div>${wxIcon(p.short || p.detail, p.day)}<div class="pshort">${esc(p.short)}</div><div class="ptemp ${p.day ? 'hi' : 'lo'}">${p.day ? 'High' : 'Low'} ${p.t ?? '–'}°</div>${p.pop ? `<div class="tiny mute">${p.pop}% precip</div>` : ''}</div>`).join('')}</div>
+  fill('n-7day', `<div class="periods" tabindex="0" role="region" aria-label="Forecast periods, scroll sideways">${e.periods.map(p => `<div class="period ${p.day ? '' : 'night'}"><div class="pname">${esc(p.name)}</div>${wxIcon(p.short || p.detail, p.day)}<div class="pshort">${esc(p.short)}</div><div class="ptemp ${p.day ? 'hi' : 'lo'}">${p.day ? 'High' : 'Low'} ${p.t ?? '–'}°</div>${p.pop ? `<div class="tiny mute">${p.pop}% precip</div>` : ''}</div>`).join('')}</div>
     <p class="mute small" style="margin:0">${e.model ? `A model forecast for the summit, not an official one: ${esc(COUNTRY_NAME[r.country] || r.country)}'s weather service isn't connected yet.` : `Forecast for ${esc(e.city)}, ${e.km} km from the resort and lower in the valley, so mountain temperatures run colder.`} ${httpsUrl(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Open on ${e.model ? 'meteoblue' : 'weather.gc.ca'} ${ICON.out}</a>` : ''}</p>`);
   fill('n-detail', `<div class="detailed">${e.periods.filter(p => p.detail).map(p => `<div><b>${esc(p.name)}</b><span>${esc(p.detail)}</span></div>`).join('')}</div>`);
 }
