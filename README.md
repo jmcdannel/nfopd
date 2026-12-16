@@ -25,7 +25,7 @@ Forecasts for North American resorts are read at an upper-mountain point for eac
 
 - **NOAA / National Weather Service** (US): the official grid forecast (hourly snowfall, temperature, snow level, wind), the 7-day point forecast (the same one weather.gov's MapClick page shows), observations, watches and warnings, Area Forecast Discussions, and RIDGE radar loops.
 - **Environment and Climate Change Canada** (Canada): the official city forecast nearest each resort, with current conditions and alerts.
-- **Weather models** via Open-Meteo: NOAA's NBM, HRRR and GFS, plus ECMWF, GEM and ICON. Also the GEFS (31 runs) and ECMWF (51 runs) ensembles, and an archive of past model runs.
+- **Weather models** via Open-Meteo: NOAA's NBM, HRRR and GFS, plus ECMWF, GEM and ICON. On trial: NOAA's RRFS and ECMWF's AI model (AIFS), shown and scored but not blended. Also the GEFS (31 runs) and ECMWF (51 runs) ensembles, and an archive of past model runs.
 - **USDA NRCS SNOTEL**: observed snow depth, snow water and precipitation at the nearest station.
 - **Avalanche danger**: avalanche.org centers (US) and Avalanche Canada.
 - **Resorts**: each resort's own snow report and webcam images (see `REPORTS` and `CAMS` in `nfopd.html`).
@@ -35,7 +35,7 @@ Forecasts for North American resorts are read at an upper-mountain point for eac
 ## What NFOPD adds
 
 - **NFOPD Daily.** A short regional snow discussion for each western region, written by AI from the latest NWS Area Forecast Discussions and NBM/GFS/ECMWF summit snowfall (`api/daily.js`). It runs through Vercel AI Gateway on a zero-cost model (NVIDIA Nemotron 3.5 Lightning), authenticated with the deployment's OIDC token, so it needs no API key and costs nothing. Each region is regenerated at most every 6 hours (edge cache). Set `NFOPD_DAILY_MODEL` (for example `anthropic/claude-haiku-5.5`) to use a paid model once AI Gateway credits are added.
-- **NFOPD blend.** A weighted blend of NWS (3), NBM (3), HRRR (2), ECMWF (2), GFS (1), GEM (1) and ICON (1), shown with the model range. With four or more models, the single highest and lowest are left out of the average, so one runaway model can't drive the number.
+- **NFOPD blend.** A weighted blend of NWS (3), NBM (3), HRRR (2), ECMWF (2), GFS (1), GEM (1) and ICON (1), shown with the model range. With four or more models, the single highest and lowest are left out of the average, so one runaway model can't drive the number. The trial models, RRFS and AIFS, are left out of the blend and its range.
 - **Odds and confidence out to 15 days.** For the next 5 days, days 6–10 and days 11–15: the likely range (10th to 90th percentile across 82 ensemble runs), the chance of 1", 6" and 12"+, and a 0–100 confidence score (the share of runs within 40% or 1" of the middle run).
 - **Track record.** For each resort with a nearby SNOTEL gauge, what the models forecast 1, 3 and 5 days ahead over the last 30 days, compared with the water the gauge measured. You see storm days caught and whether forecasts ran wet or dry.
 - **Snow timeline.** On every resort page: daily snowfall for the last 15 days, the last 24 hours and the next 15 days, grouped in 5-day blocks with totals and the model range. Past days are model estimates, not measurements.

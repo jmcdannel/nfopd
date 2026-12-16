@@ -157,7 +157,7 @@ the lowest score wins</pre>
     <h2 id="h-b">What goes in</h2>
     <ul class="plain">
       <li><b>Official forecast.</b> The NWS grid forecast, for US resorts, used as issued.</li>
-      <li><b>Models in North America,</b> through Open-Meteo: NBM, HRRR (first 2 days), GFS, ECMWF, GEM and ICON.</li>
+      <li><b>Models in North America,</b> through Open-Meteo: NBM, HRRR (first 2 days), GFS, ECMWF, GEM and ICON. On trial in North America: NOAA's RRFS (first 3 days) and ECMWF's AI model, AIFS. Both are shown and scored, but they are not in the blend.</li>
       <li><b>Models in Europe:</b> GFS, ECMWF, ICON, Météo-France, UK Met Office and GEM. In Japan, JMA replaces Météo-France. The Southern Hemisphere adds BOM ACCESS.</li>
       <li><b>Ensembles.</b> An ensemble is one model run many times from slightly different starting conditions; each run is a member. NFOPD uses 31 GEFS members and 51 ECMWF members, 82 in all.</li>
     </ul>
@@ -247,7 +247,7 @@ kuchera(T), T = air temp in kelvins:
 
   <section class="sec" id="blend" aria-labelledby="h-d">
     <h2 id="h-d">The NFOPD blend</h2>
-    <p>For each day, the blend is a weighted average of the sources. The weights are NWS 3, NBM 3, HRRR 2, ECMWF 2, GFS 1, GEM 1 and ICON 1. Abroad: Météo-France 2, JMA 2, UK Met Office 1 and BOM 1.</p>
+    <p>For each day, the blend is a weighted average of the sources. The weights are NWS 3, NBM 3, HRRR 2, ECMWF 2, GFS 1, GEM 1 and ICON 1. Abroad: Météo-France 2, JMA 2, UK Met Office 1 and BOM 1. The trial models, RRFS and AIFS, have no weight: they are left out of the blend and its range until their track record says otherwise.</p>
     <p>When four or more sources report, the single highest and the single lowest are left out of the average, so one runaway model can't drive it. They still set the "model range" shown beside the number. NWS is included only for US resorts, at the upper-mountain elevation. The home-page rankings use the same blend without NWS.</p>
     <pre class="formula">blend = sum(weight × snow)
       ÷ sum(weight)
@@ -287,7 +287,7 @@ and the lowest are left out first</pre>
 
   <section class="sec" id="track-record" aria-labelledby="h-g">
     <h2 id="h-g">Track record</h2>
-    <p>For resorts near a SNOTEL gauge, NFOPD shows what the models forecast 1, 3 and 5 days ahead over the last 30 days, compared with the water the gauge measured. The comparison is in liquid, so the snow ratio doesn't blur it. A "storm day" is 0.15 inches of water or more.</p>
+    <p>For resorts near a SNOTEL gauge, NFOPD shows what the models forecast 1, 3 and 5 days ahead over the last 30 days, compared with the water the gauge measured. The comparison is in liquid, so the snow ratio doesn't blur it. A "storm day" is 0.15 inches of water or more. The trial models are scored here too, so they can be judged before they join the blend. HRRR and RRFS have only a 1-day score, because their archives keep only next-day runs.</p>
   </section>
 
   <section class="sec" id="season" aria-labelledby="h-h">
