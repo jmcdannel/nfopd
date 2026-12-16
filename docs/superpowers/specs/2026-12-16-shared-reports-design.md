@@ -20,10 +20,8 @@ On the website every input already comes through the shared server cache (`/api/
 
 ## Design
 - **Server tells the fetch time.** `/api/proxy` and `/api/snow` add `X-Fetched-At: <epoch ms>` (now − `hit.age`) to every response, stale or fresh. Their Cache-Control stays as is.
-- **Browser uses it.**
-  - `Net.text` (proxy mode) and `snowApi` read the header.
-  - `memo()` stores the entry with `t` = the oldest fetch time among that entry's inputs (falling back to "now" when there's no header), so copies expire on the server's schedule.
-  - Browser TTLs are lowered to match the server: models, hourly and mgrid 30 min; verify and ens 1 h; report and alerts 10 min; avy 15 min. The rest are already at or below the server's.
+- **Browser keeps copies only briefly (changed during planning).** On the website (proxy mode), `memo()` caps every TTL under one day at **5 minutes**. The shared server cache is the source of truth, so every browser is at most 5 minutes behind the same server copy, and most re-reads are served by the edge cache. This replaces threading fetch times into `memo()`: it's simpler and gets closer to "the same" (5 min rather than one server window). The 3-day fallback for failed fetches stays, now visibly labeled.
+- **"As of" uses the server's time.** `snowApi` reads `X-Fetched-At` from `/api/snow`, and `getModels` stores it as `asOf` (`Date.now()` when there's no header, and for the daily fallback).
 - **Dropped on release.** `build.py` sets `CACHE_V` to a short hash of `nfopd.html`. On startup, IndexedDB entries with any other prefix are deleted.
 - **"As of" on resort pages.** A line under the resort title: "Forecast as of 2:40 PM · updates about every 30 min". It shows the oldest input on the page.
 - **Fallbacks are visible.**
