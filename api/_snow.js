@@ -5,7 +5,8 @@
 // real mountain, so warm storms come out as rain. Measured against 22 SNOTEL gauges over Oct 9 to
 // Nov 25, 2026 (153 snow days), the hourly method below cut per-model daily error by 16% and
 // storm-total error by 22% compared with the daily "snowfall / 7 x Kuchera(max temp)" it replaces.
-// The constants are provisional: early-season data only. Re-check them in mid-winter.
+// Rechecked Dec 16, 2026 against 28 SNOTEL gauges (Oct 1 to Dec 15, with SNOTEL's end-of-day dates read correctly):
+// no change beat these on held-out gauges or weeks. Re-check in February with tools/refit-snow.mjs.
 //
 //   snow(hour) = liquid x snowFraction(wet bulb) x ratio(temperature)
 //   snowFraction: all snow at a wet bulb of 31 F or colder, none at 34 F or warmer

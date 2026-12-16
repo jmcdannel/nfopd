@@ -8,3 +8,4 @@ node_modules/
 .env*.local
 .env
 index.sentrytest.html
+tools/.refit-cache/
