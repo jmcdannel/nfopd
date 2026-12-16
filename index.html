@@ -1638,6 +1638,19 @@ async function snotelStations() {
   });
 }
 function km(a1, o1, a2, o2) { const R = 6371, dA = (a2 - a1) * Math.PI / 180, dO = (o2 - o1) * Math.PI / 180; const x = Math.sin(dA / 2) ** 2 + Math.cos(a1 * Math.PI / 180) * Math.cos(a2 * Math.PI / 180) * Math.sin(dO / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+// near:pure-start
+// Nearest resorts to a point, closest first. Map-pin spots aren't resorts.
+function nearest(pt, list, n) {
+  return list.filter(r => !r.spot).map(r => ({ r, km: km(pt.lat, pt.lon, r.lat, r.lon) })).sort((a, b) => a.km - b.km).slice(0, n);
+}
+function distLabel(d, imperial) { const v = imperial ? d / 1.609344 : d; return v < 1 ? `<1 ${imperial ? 'mi' : 'km'}` : `${Math.round(v)} ${imperial ? 'mi' : 'km'}`; }
+function useMiles(country, lang) { return country ? country === 'US' : lang === 'en-US'; }
+// New visitors start with no favorites. Returning visitors who never saved any keep the old Tamarack and Brundage defaults.
+function initialFavs(saved, returning) {
+  if (Array.isArray(saved)) return { favs: saved, seed: false };
+  return { favs: returning ? ['tamarack', 'brundage'] : [], seed: true }; // saved either way, so later visits read the saved list
+}
+// near:pure-end
 async function getSnotel(r) {
   return memo('snotel:' + r.id, 30 * MIN, async () => {
     const list = await snotelStations();
@@ -2049,8 +2062,12 @@ function wxIcon(text, day) {
 // ---------------------------------------------------------------- app state
 const SORTS = [['n24', 'Next 24h'], ['n5', 'Next 5 days'], ['n10', 'Days 6–10'], ['n15', 'Days 11–15'], ['p24', 'Last 24h'], ['p7', 'Last 7 days']];
 const state = { route: { view: 'home' }, region: store.get('region2', 'West'), rankLimit: 40, sort: store.get('sort', 'n5'), elev: store.get('elev', 'summit'),
-  favs: store.get('favs', ['tamarack', 'brundage']), current: store.get('current', 'tamarack'), finder: null };
+  favs: [], current: store.get('current', 'tamarack'), finder: null };
 if (!RBYID[state.current]) state.current = 'tamarack';
+{ // Favorites: see initialFavs. "Returning" means this browser has saved any NFOPD setting before.
+  let returning = false; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('pl:') && k !== 'pl:favs' && k !== 'pl:textSize') { returning = true; break; } } } catch { /* storage off */ }
+  const f = initialFavs(store.get('favs', null), returning); state.favs = f.favs; if (f.seed) store.set('favs', f.favs);
+}
 const WEST = GROUPS.West;
 // Regions with an NFOPD Daily (the list in api/_daily.js).
 const DAILY = [...WEST, 'Northeast', 'Southeast', 'Quebec', 'France', 'Switzerland', 'Austria', 'Italy', 'Scandinavia', 'Japan', 'New Zealand', 'South America'];
