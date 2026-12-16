@@ -31,7 +31,7 @@ module.exports = async (req, res) => {
       if (!SETS[set] || past == null || days == null || lat.length > 50) return bad('Bad set, past or days, or more than 50 points');
       // Whole-region batches are heavy upstream and models refresh every few hours; single resorts stay fresher.
       ttl = lat.length > 2 ? 10800 : 1800;
-      hit = await cached(`models|${set}|${past}|${days}|${lat}|${lon}|${elev}`, ttl, () => computeModels({ lat, lon, elev, set, past, days }));
+      hit = await cached(`models2|${set}|${past}|${days}|${lat}|${lon}|${elev}`, ttl, () => computeModels({ lat, lon, elev, set, past, days }));
     }
     // A stale copy (upstream is rate-limiting or down) is served, but only held at the edge briefly so it refreshes soon.
     res.setHeader('Cache-Control', hit.stale ? 'public, max-age=60, s-maxage=600' : `public, max-age=300, s-maxage=${Math.max(300, ttl - hit.age)}, stale-while-revalidate=1800`);

@@ -463,7 +463,7 @@ footer p { max-width: 90ch; margin: 0 0 6px; }
   <main id="main"></main>
 </div>
 <footer>
-  <p>Forecasts: NOAA National Weather Service grid forecast, 7-day forecast, discussions, alerts and radar; NOAA NBM, HRRR and GFS plus ECMWF, GEM and ICON via Open-Meteo. Observations: USDA NRCS SNOTEL and NWS stations. Avalanche danger: avalanche.org centers. Snow reports and webcams come from each resort's own website, linked on its page.</p>
+  <p>Forecasts: NOAA National Weather Service grid forecast, 7-day forecast, discussions, alerts and radar; NOAA NBM, HRRR and GFS plus ECMWF, GEM and ICON via Open-Meteo, with NOAA RRFS and ECMWF AIFS on trial (shown, not blended). Observations: USDA NRCS SNOTEL and NWS stations. Avalanche danger: avalanche.org centers. Snow reports and webcams come from each resort's own website, linked on its page.</p>
   <p>Model snowfall is worked out hour by hour from each model's liquid precipitation at the mountain's elevation. NWS snowfall is shown as issued. <a href="https://nfopd.vercel.app/methods" target="_blank" rel="noopener">How NFOPD calculates its forecasts</a>.</p>
   <p><a href="/compare">How NFOPD compares with OpenSnow</a> · <a href="https://github.com/jmcdannel/nfopd" target="_blank" rel="noopener">Source on GitHub</a></p>
 </footer>
@@ -581,8 +581,11 @@ const MODELS = {
   jma:   { label: 'JMA', src: 'Japan', w: 2 },
   ukmo:  { label: 'UK Met Office', src: 'UK', w: 1 },
   bom:   { label: 'BOM ACCESS', src: 'Australia', w: 1 },
+  // On trial: shown and scored but left out of the blend. Promote by removing `trial` and giving a weight.
+  rrfs:  { label: 'RRFS (trial)', src: 'NOAA', trial: true },
+  aifs:  { label: 'ECMWF AIFS (trial)', src: 'Europe AI', trial: true },
 };
-const OM = { ncep_nbm_conus: 'nbm', ncep_hrrr_conus: 'hrrr', gfs_seamless: 'gfs', ecmwf_ifs025: 'ecmwf', gem_seamless: 'gem', icon_seamless: 'icon' };
+const OM = { ncep_nbm_conus: 'nbm', ncep_hrrr_conus: 'hrrr', gfs_seamless: 'gfs', ecmwf_ifs025: 'ecmwf', gem_seamless: 'gem', icon_seamless: 'icon', ncep_rrfs_conus: 'rrfs', ecmwf_aifs025_single: 'aifs' };
 // Outside North America, swap NOAA's US-only models for the best regional ones Open-Meteo carries.
 const OM_EU = { gfs_seamless: 'gfs', ecmwf_ifs025: 'ecmwf', icon_seamless: 'icon', meteofrance_seamless: 'mf', ukmo_seamless: 'ukmo', gem_seamless: 'gem' };
 const OM_JP = { gfs_seamless: 'gfs', ecmwf_ifs025: 'ecmwf', icon_seamless: 'icon', jma_seamless: 'jma', ukmo_seamless: 'ukmo', gem_seamless: 'gem' };
@@ -1124,7 +1127,7 @@ const snowHour = (p, tF, twF) => (!p || tF == null ? 0 : p * snowFraction(twF, t
 const SNOW_HOST = 'https://nfopd.vercel.app';
 async function snowApi(q) {
   const qs = Object.entries(q).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(',') : v}`).join('&');
-  if (Net.mode !== 'proxy' || !/(^|\.)nfopd\.vercel\.app$/.test(location.hostname)) return Net.json(`${SNOW_HOST}/api/snow?${qs}`);
+  if (Net.mode !== 'proxy' || !/\.vercel\.app$/.test(location.hostname)) return Net.json(`${SNOW_HOST}/api/snow?${qs}`);
   for (const wait of [0, 4000, 11000]) {
     if (wait) await sleep(wait);
     const r = await fetchT('/api/snow?' + qs, 45000);
@@ -1524,7 +1527,7 @@ function offsetStr(sec) { const s = sec < 0 ? '-' : '+', a = Math.abs(sec); retu
 // Weighted blend. With four or more models the single highest and lowest are left out of the
 // average (one runaway model can't drive it) but still set the range shown beside it.
 function blendOf(vals) {
-  const e = Object.entries(vals).filter(([, v]) => v != null && !isNaN(v)).sort((a, b) => a[1] - b[1]);
+  const e = Object.entries(vals).filter(([id, v]) => !MODELS[id]?.trial && v != null && !isNaN(v)).sort((a, b) => a[1] - b[1]);
   if (!e.length) return null;
   const use = e.length >= 4 ? e.slice(1, -1) : e;
   let sw = 0, s = 0;
@@ -1791,7 +1794,7 @@ async function getVerify(r) {
     const pj = await Net.json(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(sn.station.triplet)}&elements=PREC&duration=DAILY&beginDate=${ymd(new Date(Date.now() - 34 * DAY))}&endDate=${ymd(new Date())}`);
     const pv = (pj[0]?.data?.[0]?.values || []).filter(v => v.value != null);
     const obs = {}; for (let i = 0; i + 1 < pv.length; i++) { const g = pv[i + 1].value - pv[i].value; if (g >= 0 && g < 5) obs[pv[i].date.slice(0, 10)] = g; }
-    const ids = { ncep_nbm_conus: 'nbm', gfs_seamless: 'gfs', ecmwf_ifs025: 'ecmwf', gem_seamless: 'gem', icon_seamless: 'icon' }, leads = [1, 3, 5];
+    const ids = { ncep_nbm_conus: 'nbm', gfs_seamless: 'gfs', ecmwf_ifs025: 'ecmwf', gem_seamless: 'gem', icon_seamless: 'icon', ncep_rrfs_conus: 'rrfs', ecmwf_aifs025_single: 'aifs' }, leads = [1, 3, 5];
     const d = await Net.json(`https://previous-runs-api.open-meteo.com/v1/forecast?latitude=${sn.station.lat}&longitude=${sn.station.lon}&hourly=${leads.map(l => 'precipitation_previous_day' + l).join(',')}&models=${Object.keys(ids).join(',')}&past_days=31&forecast_days=1&timezone=auto&precipitation_unit=inch`);
     const fc = {};
     for (const [k, arr] of Object.entries(d.hourly || {})) {
@@ -2629,7 +2632,7 @@ function drawForecast(r, models, grid, elev, ens) {
     ${ens?.daily ? `<tr><td>Chance of 1"+</td>${show.map(d => `<td>${ed[d.key]?.p1 != null ? ed[d.key].p1 + '%' : '–'}</td>`).join('')}<td></td></tr><tr><td>Chance of 6"+</td>${show.map(d => `<td>${ed[d.key]?.p6 != null ? ed[d.key].p6 + '%' : '–'}</td>`).join('')}<td></td></tr>` : ''}
     <tr><td>Snow quality</td>${show.map(d => { const q = d.v >= 0.5 ? quality(d.slr) : null; return `<td>${q ? `<span class="pill ${q.cls}" title="${round(d.slr, 0)}:1 snow to liquid">${q.label}</span>` : ''}</td>`; }).join('')}<td></td></tr>
     <tr><td>High temp °F</td>${show.map(d => `<td class="mute">${d.tmax == null ? '–' : Math.round(d.tmax)}</td>`).join('')}<td></td></tr>
-    </tbody></table></div><p class="mute small" style="margin:0">Blend weights: NWS 3, NBM 3, HRRR 2, ECMWF 2, GFS 1, GEM 1, ICON 1; when four or more models report, the highest and lowest are left out of the average. NBM snowfall is used as issued. NWS covers the official 7-day grid at the forecast point; other models are computed at the ${elev} elevation.</p>`);
+    </tbody></table></div><p class="mute small" style="margin:0">Blend weights: NWS 3, NBM 3, HRRR 2, ECMWF 2, GFS 1, GEM 1, ICON 1. RRFS and AIFS are on trial: shown, not blended. When four or more models report, the highest and lowest are left out of the average. NBM snowfall is used as issued. NWS covers the official 7-day grid at the forecast point; other models are computed at the ${elev} elevation.</p>`);
   if (!grid) logForecast(r, days);
 }
 function tabAccuracy(el, r) {
@@ -2663,7 +2666,7 @@ async function accuracyPanel(r) {
   const verdict = !b3 ? 'Not enough recent data to score the forecasts yet.'
     : `Over the last ${b3.n} days, forecasts made 3 days ahead caught ${b3.caught} of ${b3.storms} storm day${b3.storms === 1 ? '' : 's'} at ${v.station.name} and ${b3.bias == null ? 'it was too dry to judge their totals' : Math.abs(b3.bias) < 0.1 ? 'came close to the measured totals' : `ran ${Math.round(Math.abs(b3.bias) * 100)}% ${b3.bias > 0 ? 'too wet (more snow than fell)' : 'too dry (less snow than fell)'}`}.`;
   const cell = x => x ? `<td><b>${x.storms ? `${x.caught}/${x.storms}` : '–'}</b><span class="src-tag">${pct(x.bias)}</span></td>` : '<td class="mute">–</td>';
-  const rows = [['blend', 'NFOPD blend'], ['nbm', 'NBM'], ['gfs', 'GFS'], ['ecmwf', 'ECMWF'], ['gem', 'GEM'], ['icon', 'ICON']]
+  const rows = [['blend', 'NFOPD blend'], ['nbm', 'NBM'], ['gfs', 'GFS'], ['ecmwf', 'ECMWF'], ['gem', 'GEM'], ['icon', 'ICON'], ['rrfs', 'RRFS (trial)'], ['aifs', 'ECMWF AIFS (trial)']]
     .map(([id, l]) => t[id] && Object.values(t[id]).some(Boolean) ? `<tr${id === 'blend' ? ' class="blend"' : ''}><td>${l}</td>${[1, 3, 5].map(L => cell(t[id][L])).join('')}</tr>` : '').join('');
   fill('f-acc', `<p class="call" style="margin:0;max-width:62ch">${esc(verdict)}</p>${accChart(v.days)}
     <div class="legend"><span><i style="background:var(--snow)"></i>Measured at SNOTEL</span><span><i style="background:var(--lamp);border-radius:50%;width:9px;height:9px"></i>Forecast 1 day ahead</span><span><i style="background:var(--blaze);height:2px"></i>Forecast 3 days ahead</span></div>
