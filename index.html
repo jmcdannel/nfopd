@@ -1836,14 +1836,15 @@ function aggReader(id) {
 async function getReport(r) {
   const a = reportFor(r);
   if (!a) return null;
-  return memo('report:' + r.id, 20 * MIN, async () => {
-    const out = { source: a.page || a.url };
-    if (a.load) return Object.assign(out, await a.load());
-    const raw = {};
-    for (const [k, url] of Object.entries(a.urls || { main: a.url })) raw[k] = await Net.text(url, { accept: a.accept });
-    Object.assign(out, a.parse(raw.main, raw));
-    return out;
-  });
+  return memo('report:' + r.id, 20 * MIN, () => readReport(a));
+}
+// One fresh read of a resort's report, with no caching (checkReports needs to see failures, not old copies).
+async function readReport(a) {
+  const out = { source: a.page || a.url };
+  if (a.load) return Object.assign(out, await a.load());
+  const raw = {};
+  for (const [k, url] of Object.entries(a.urls || { main: a.url })) raw[k] = await Net.text(url, { accept: a.accept });
+  return Object.assign(out, a.parse(raw.main, raw));
 }
 const P = {
   num(s) { if (s == null) return null; const m = String(s).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; },
@@ -3144,7 +3145,7 @@ window.NFOPD = {
     const one = async id => {
       const r = RBYID[id], kind = REPORTS[id] ? 'resort site' : 'aggregator', t0 = Date.now();
       try {
-        const v = await getReport(r) || {};
+        const v = await readReport(reportFor(r)) || {};
         const fields = Object.entries(v).filter(([k, x]) => k !== 'source' && x != null && x !== '' && !(Array.isArray(x) && !x.length)).map(([k]) => k);
         return { id, name: r.name, kind, status: fields.length ? 'ok' : 'empty', fields, source: v.source || reportFor(r)?.page || '', ms: Date.now() - t0 };
       } catch (e) { return { id, name: r.name, kind, status: 'error', error: String(e?.message || e).slice(0, 200), source: reportFor(r)?.page || reportFor(r)?.url || '', ms: Date.now() - t0 }; }
