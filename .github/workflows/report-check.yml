@@ -1,0 +1,34 @@
+name: Resort report check
+# Every morning, try every resort snow report reader on the live site and keep one issue up to date with the broken ones.
+on:
+  schedule:
+    - cron: '0 14 * * *' # 7 am Mountain (standard time)
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install headless Chrome
+        run: npm i --no-save --no-package-lock playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: Check every reader
+        id: check
+        run: node tools/check-reports.mjs > report.md && cat report.md
+      - name: Update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BROKEN: ${{ steps.check.outputs.broken }}
+        run: |
+          title="Resort snow reports not loading"
+          num=$(gh issue list --state open --search "\"$title\" in:title" --json number -q '.[0].number')
+          if [ "$BROKEN" != "0" ]; then
+            if [ -n "$num" ]; then gh issue edit "$num" --body-file report.md; else gh issue create --title "$title" --body-file report.md; fi
+          elif [ -n "$num" ]; then
+            gh issue comment "$num" --body-file report.md && gh issue close "$num"
+          fi
