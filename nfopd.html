@@ -315,6 +315,8 @@ select.plain { appearance: none; background: var(--night-2) url("data:image/svg+
 .star { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--rule-2); background: var(--night-2); color: var(--mute); }
 .star svg { width: 20px; height: 20px; }
 .star[aria-pressed="true"] { color: var(--blaze); border-color: color-mix(in srgb, var(--blaze) 50%, var(--rule-2)); }
+.asof { margin: 6px 0 0; font-size: 14px; color: var(--mute); }
+.asof-warn { color: var(--lamp); font-weight: 600; }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--mute); font-size: 14px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .jump { position: sticky; top: calc((env(safe-area-inset-top, 0px) + 57px) / var(--text-zoom, 1)); z-index: 5; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
@@ -1163,13 +1165,13 @@ const snowFraction = (twF, tF) => { const [x, lo] = twF != null ? [twF, 31] : [t
 const snowHour = (p, tF, twF) => (!p || tF == null ? 0 : p * snowFraction(twF, tF) * snowRatio(tF));
 // The conversion for whole model sets and ensembles runs on the server (api/snow.js), so phones get daily totals, not megabytes of hours.
 const SNOW_HOST = 'https://nfopd.vercel.app';
-async function snowApi(q) {
+async function snowApi(q, meta = {}) {
   const qs = Object.entries(q).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(',') : v}`).join('&');
   if (Net.mode !== 'proxy' || !/(^|\.)nfopd\.vercel\.app$/.test(location.hostname)) return Net.json(`${SNOW_HOST}/api/snow?${qs}`);
   for (const wait of [0, 4000, 11000]) {
     if (wait) await sleep(wait);
     const r = await fetchT('/api/snow?' + qs, 45000);
-    if (r.ok) return r.json();
+    if (r.ok) { const t = +r.headers.get('X-Fetched-At'); if (t > 0) meta.asOf = t; return r.json(); } // when the server fetched it
     if (r.status !== 429 || wait === 11000) throw new Error(`${r.status} from the NFOPD snow service`);
   }
 }
@@ -1288,6 +1290,8 @@ function memo(key, ttl, fn) {
     const v = SNAP.data?.[key];
     return v === undefined ? Promise.reject(new Error('Not in this snapshot')) : Promise.resolve(v);
   }
+  // On the website the shared server cache is the source of truth: keep browser copies briefly so everyone sees the same server copy.
+  if (Net.mode === 'proxy' && ttl < DAY) ttl = Math.min(ttl, 5 * MIN);
   const hit = MEM.get(key);
   if (hit && Date.now() - hit.t < ttl) return Promise.resolve(hit.v);
   if (INFLIGHT.has(key)) return INFLIGHT.get(key);
@@ -1309,6 +1313,7 @@ let staleShown = 0;
 function staleNote(t) {
   if (t <= staleShown) return; staleShown = t;
   setStatus('snap', 'Some data from ' + ago(t));
+  if ($('#banner').hidden) banner(`<p>Couldn't reach the forecast servers. Showing data from ${esc(ago(t))}.</p>`); // the status label is hidden on phones
 }
 
 // ---------------------------------------------------------------- NOAA / NWS
@@ -1506,12 +1511,12 @@ function dailyErr(e) {
 // ---------------------------------------------------------------- models (Open-Meteo)
 async function getModels(r) {
   return memo('models:' + r.id, 60 * MIN, async () => {
-    const ids = Object.values(omFor(r));
+    const ids = Object.values(omFor(r)), meta = {};
     try {
-      const [b, t] = await snowApi({ lat: [r.flat, r.flat].map(v => v.toFixed(4)), lon: [r.flon, r.flon].map(v => v.toFixed(4)), elev: [ft2m(r.base), ft2m(r.summit)].map(Math.round), set: setFor(r), past: 15, days: 16 });
+      const [b, t] = await snowApi({ lat: [r.flat, r.flat].map(v => v.toFixed(4)), lon: [r.flon, r.flon].map(v => v.toFixed(4)), elev: [ft2m(r.base), ft2m(r.summit)].map(Math.round), set: setFor(r), past: 15, days: 16 }, meta);
       const pick = o => ({ snow: Object.fromEntries(ids.map(id => [id, o.m[id]?.s || []])), precip: Object.fromEntries(ids.map(id => [id, o.m[id]?.p || []])),
         tmax: Object.fromEntries(ids.map(id => [id, o.m[id]?.x || []])), tmin: Object.fromEntries(ids.map(id => [id, o.m[id]?.n || []])) });
-      return { dates: t.dates, tz: t.tz, ids, method: 'hourly', base: pick(b), summit: pick(t) };
+      return { dates: t.dates, tz: t.tz, ids, method: 'hourly', asOf: meta.asOf || Date.now(), base: pick(b), summit: pick(t) };
     } catch (e) { if (/\b429\b/.test(e.message || '')) throw e; return getModelsDaily(r); } // unreachable (not rate-limited): fall back to each model's own daily snowfall
   });
 }
@@ -1535,7 +1540,7 @@ async function getModelsDaily(r) {
       }
       return o;
     };
-    return { dates: arr[0].daily.time, tz: arr[0].timezone, ids: Object.values(om), method: 'daily', base: pick(arr[0]), summit: pick(arr[1]) };
+    return { dates: arr[0].daily.time, tz: arr[0].timezone, ids: Object.values(om), method: 'daily', asOf: Date.now(), base: pick(arr[0]), summit: pick(arr[1]) };
   });
 }
 async function getHourlyModel(r) {
@@ -2589,8 +2594,14 @@ const tabsFor = r => r.spot ? TABS.filter(t => t !== 'report' && t !== 'cams') :
 function renderResort(main, r, tab) {
   spy?.disconnect(); lazy?.disconnect(); dropPinMap(); heroWatch?.disconnect();
   main.dataset.resort = r.id; main.dataset.mode = Net.mode;
+  // How fresh the forecast is, so two people comparing numbers can tell why they differ. Same cached call the page uses.
+  if (Net.mode !== 'snapshot') getModels(r).then(m => {
+    const el = $('#r-asof'); if (!el || main.dataset.resort !== r.id) return;
+    const at = new Date(m.asOf || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    el.innerHTML = `Forecast as of ${esc(at)} · ` + (m.method === 'daily' ? `<b class="asof-warn">Backup forecast method (the main one is unavailable); numbers may differ</b>` : 'updates about every 30 min');
+  }, () => {});
   main.innerHTML = `<div class="wrap">
-    <div class="rhead"><div class="rhead-top"><h1>${esc(r.name)}</h1>${r.spot ? '' : starBtn(r)}</div><div class="meta">${metaHtml(r)}</div></div>
+    <div class="rhead"><div class="rhead-top"><h1>${esc(r.name)}</h1>${r.spot ? '' : starBtn(r)}</div><div class="meta">${metaHtml(r)}</div><p class="asof" id="r-asof" aria-live="polite"></p></div>
     <nav class="jump" aria-label="${esc(r.name)} sections">${tabsFor(r).map(t => `<a href="#${r.id}${t === 'summary' ? '' : '-' + t}" data-jump="${t}">${t === 'noaa' && !isUS(r) ? 'Official' : NAV_LABEL[t]}</a>`).join('')}</nav>
     ${tabsFor(r).map(t => `<section class="block" id="b-${t}" data-block="${t}" aria-labelledby="bh-${t}">${t === 'summary' ? `<h2 class="visually-hidden" id="bh-${t}">${t === 'noaa' && !isUS(r) ? 'Official forecast' : SECTION_TITLE[t]}</h2>` : `<h2 class="block-title" id="bh-${t}">${t === 'noaa' && !isUS(r) ? 'Official forecast' : SECTION_TITLE[t]}</h2>`}<div class="wrap block-body" id="bb-${t}"><p class="loading">Loading</p></div></section>`).join('')}
   </div>`;
