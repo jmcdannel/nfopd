@@ -197,6 +197,10 @@ select.plain { appearance: none; background: var(--night-2) url("data:image/svg+
 .fav-n .fav { flex: none; align-self: center; color: var(--blaze); width: 12px; height: 12px; }
 .fav-st { margin-left: auto; font: 400 13px/1.2 inherit; letter-spacing: 0; color: var(--mute); white-space: nowrap; }
 .fav-wait { color: var(--mute); font-size: 14px; }
+.near-note { margin: 0; font-size: 14px; color: var(--mute); }
+.near-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--ice); font: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; }
+.linkbtn:hover { color: var(--snow); }
 .fav-row { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 14px; align-items: end; }
 .fav-now { display: grid; gap: 4px; padding: 12px 14px 9px; background: var(--night-3); border-radius: 8px; background-image: repeating-linear-gradient(90deg, var(--blaze) 0 10px, transparent 10px 13px); background-size: 100% 4px; background-repeat: no-repeat; }
 .fav-now b { font: 800 36px/1 var(--f-sign); font-variant-numeric: tabular-nums; }
@@ -2077,6 +2081,36 @@ const regionList = g => GROUPS[g] || [g];
 if (!GROUPS[state.region] && !REGIONS.includes(state.region)) state.region = 'West';
 function setStatus(kind, label) { $('#sdot').className = 'dot ' + kind; $('#slabel').textContent = label; }
 function isFav(id) { return state.favs.includes(id); }
+// ---------------------------------------------------------------- near me
+// Where the visitor is, kept in memory only (never stored): precise when they allow it, otherwise approximate
+// from the website's /api/where (Vercel's IP location). Listeners redraw on the 'nearme' event.
+const Near = { loc: null, p: null, busy: false, err: '' };
+const nearChanged = () => document.dispatchEvent(new Event('nearme'));
+function preciseLoc() {
+  return new Promise(res => { if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lon: p.coords.longitude, precise: true }), () => res(null), { enableHighAccuracy: false, maximumAge: 600000, timeout: 10000 }); });
+}
+function setNear(loc) { if (loc) { loc.country ??= Near.loc?.country; Near.loc = loc; nearChanged(); } return Near.loc; }
+function whereAmI() {
+  if (Near.loc) return Promise.resolve(Near.loc);
+  if (Net.mode === 'starting') return Promise.resolve(null);
+  return Near.p ||= (async () => {
+    let granted = false; try { granted = (await navigator.permissions?.query({ name: 'geolocation' }))?.state === 'granted'; } catch { /* no Permissions API */ }
+    let loc = granted ? await preciseLoc() : null;
+    if (!loc && Net.mode === 'proxy' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+      try { const j = await (await fetchT('/api/where', 5000)).json(); if (Number.isFinite(j.lat) && Number.isFinite(j.lon)) loc = { lat: j.lat, lon: j.lon, precise: false, label: [j.city, j.region].filter(Boolean).join(', '), country: j.country }; } catch { /* no approximate location */ }
+    }
+    return setNear(loc);
+  })();
+}
+async function askPrecise() {
+  Near.busy = true; Near.err = ''; nearChanged();
+  const loc = await preciseLoc(); Near.busy = false;
+  if (!loc) { Near.err = 'Location is off or unavailable on this device.'; nearChanged(); return null; }
+  return setNear(loc);
+}
+const nearList = n => Near.loc ? nearest(Near.loc, RESORTS, n) : [];
+const nearDist = d => distLabel(d, useMiles(Near.loc?.country, navigator.language));
 function toggleFav(id) { state.favs = isFav(id) ? state.favs.filter(x => x !== id) : [...state.favs, id]; store.set('favs', state.favs); renderSide(); updateBadge(); }
 function starBtn(r) { const on = isFav(r.id); return `<button type="button" class="star" data-star="${r.id}" aria-pressed="${on}" aria-label="Favorite ${esc(r.name)}" title="${on ? 'Remove from favorites' : 'Add to favorites'}">${on ? ICON.starOn : ICON.star}</button>`; }
 // A revised forecast never vanishes: the figure first seen yesterday stays visible, struck, beside today's.
@@ -2248,7 +2282,7 @@ function renderHome(main) {
         <p class="hero-sub">Where it's snowing across North America and the world's big mountains, from NOAA, the models and the resorts themselves. Pick a resort for its full forecast, odds, snow report and cams.</p>
       </div>
     </header>
-    <section class="favs" aria-labelledby="favs-h"><h2 class="home-h" id="favs-h">Favorites</h2><div class="favstrip" id="favstrip"></div></section>
+    <section class="favs" aria-labelledby="favs-h"><h2 class="home-h" id="favs-h">Favorites</h2><div class="favstrip" id="favstrip"></div><div id="near-note" aria-live="polite"></div></section>
     <section class="sec" id="home-daily">
       <div class="sec-head"><h2>NFOPD Daily</h2><span class="src">AI-written from forecaster discussions and the models · updates a few times a day</span></div>
       <div class="daily-pick" role="group" aria-label="Region">${dailyChips()}</div>
@@ -2352,17 +2386,34 @@ function heroMotion() {
   heroWatch = new IntersectionObserver(es => box.classList.toggle('off', !es[0].isIntersecting));
   heroWatch.observe(hero);
 }
+// Under the home cards: where "closest" came from, or a way to share location.
+function drawNearNote(hasFavs) {
+  const el = $('#near-note'); if (!el) return;
+  const ask = label => `<button type="button" class="${label === 'Use my location' ? 'btn' : 'linkbtn'}" data-near-ask${Near.busy ? ' disabled' : ''}>${Near.busy ? 'Finding you…' : label}</button>`;
+  const err = Near.err ? ` <span class="err">${esc(Near.err)}</span>` : '';
+  el.innerHTML = hasFavs ? '' : Near.loc
+    ? `<p class="near-note">${Near.loc.precise ? 'Near your location' : `Near ${esc(Near.loc.label || 'you')} (approximate)`}${Near.loc.precise ? '' : ' · ' + ask('Use my precise location')}${err}</p>`
+    : `<div class="near-ask">${ask('Use my location')}<span class="empty">to see the resorts closest to you, or star a resort to pin it here.</span>${err}</div>`;
+}
+document.addEventListener('nearme', () => drawFavStrip());
+document.addEventListener('click', e => { if (e.target.closest('[data-near-ask]')) askPrecise(); });
 function drawFavStrip() {
   const el = $('#favstrip'); if (!el) return;
-  const f = state.finder || {}, favs = state.favs.map(id => RBYID[id]).filter(Boolean);
+  const f = state.finder || {}, mine = state.favs.map(id => RBYID[id]).filter(Boolean);
+  // No favorites: show the closest resorts instead (approximate location needs no prompt).
+  const near = mine.length ? [] : nearList(3), favs = mine.length ? mine : near.map(x => x.r), dist = Object.fromEntries(near.map(x => [x.r.id, x.km]));
+  $('#favs-h').textContent = mine.length || !Near.loc ? 'Favorites' : 'Closest to you';
+  drawNearNote(mine.length > 0);
+  if (!mine.length && !Near.loc) whereAmI();
+  const need = [...new Set(favs.filter(r => !f[r.id] && !r.spot).map(r => r.region))]; if (need.length && Net.mode !== 'starting') loadRegions(need);
   const bars = (arr, top) => `<span class="fav-bars" aria-hidden="true">${arr.map(v => `<i style="--h:${Math.round(Math.min(1, (v || 0) / top) * 100)}%"></i>`).join('')}</span>`;
   el.innerHTML = favs.length ? favs.map(r => {
-    const x = f[r.id], head = `<span class="fav-n">${ICON.favDot}${esc(r.name)}<span class="fav-st">${esc(r.spot ? '' : (isWorld(r) ? COUNTRY_NAME[r.country] || r.country : r.state) + ' · ')}${fmtFt(r.summit)} ft</span></span>`;
+    const x = f[r.id], head = `<span class="fav-n">${ICON.favDot}${esc(r.name)}<span class="fav-st">${esc(r.spot ? '' : (isWorld(r) ? COUNTRY_NAME[r.country] || r.country : r.state) + ' · ')}${fmtFt(r.summit)} ft${dist[r.id] != null ? ' · ' + nearDist(dist[r.id]) : ''}</span></span>`;
     if (!x) return `<a class="fav-card" href="#${r.id}">${head}<span class="fav-wait">Loading forecast</span></a>`;
     const fut = x.days.slice(x.today, x.today + 15), top = Math.max(6, ...fut);
     const blk = (k, v, arr) => `<span class="fav-b"><span class="tl-k">${k}</span><b>${fmtIn(v)}"</b>${bars(arr, top)}</span>`;
     return `<a class="fav-card" href="#${r.id}">${head}<span class="fav-row"><span class="fav-now" data-now="${esc(r.id)}"><span class="tl-k">Last 24h</span><b>${fmtIn(x.p24)}"</b><span class="fav-src">Model</span></span>${blk('Next 1–5', x.n5, fut.slice(0, 5))}${blk('6–10', x.n10, fut.slice(5, 10))}${blk('11–15', x.n15, fut.slice(10, 15))}</span></a>`;
-  }).join('') : `<p class="empty">Star a resort to pin it here.</p>`;
+  }).join('') : '';
   // Swap each card's model estimate for what the resort or the nearest SNOTEL gauge measured, when there is one.
   for (const r of favs) fav24(r).then(n => {
     const box = el.querySelector(`[data-now="${CSS.escape(r.id)}"]`); if (!box || n.v == null) return;
