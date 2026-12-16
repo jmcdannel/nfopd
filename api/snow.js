@@ -4,7 +4,7 @@
 // The conversion lives in _snow.js. Only these parameters are accepted, so the edge cache keeps one
 // copy per request shape and nobody can force repeat fetches by padding the URL.
 const { computeModels, computeEnsemble, SETS } = require('./_snow');
-const { cached } = require('./_cache');
+const { cached, fetchedAt } = require('./_cache');
 
 const num = (s, lo, hi) => { const v = Number(s); return s !== '' && Number.isFinite(v) && v >= lo && v <= hi ? v : null; };
 const list = (s, lo, hi) => { const a = String(s || '').split(',').map(x => num(x, lo, hi)); return a.length && a.every(v => v != null) ? a : null; };
@@ -35,6 +35,7 @@ module.exports = async (req, res) => {
     }
     // A stale copy (upstream is rate-limiting or down) is served, but only held at the edge briefly so it refreshes soon.
     res.setHeader('Cache-Control', hit.stale ? 'public, max-age=60, s-maxage=600' : `public, max-age=300, s-maxage=${Math.max(300, ttl - hit.age)}, stale-while-revalidate=1800`);
+    res.setHeader('X-Fetched-At', String(fetchedAt(hit)));
     res.setHeader('X-NFOPD-Cache', hit.stale ? `stale ${hit.age}s` : hit.age ? `hit ${hit.age}s` : 'miss');
     res.end(JSON.stringify(hit.value));
   } catch (e) {
