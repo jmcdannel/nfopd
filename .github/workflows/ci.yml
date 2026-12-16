@@ -1,0 +1,21 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests (node --test)
+        run: node --test
+      - name: index.html matches build.py (never edit it by hand)
+        run: |
+          python3 build.py
+          git diff --exit-code -- index.html || { echo "::error::index.html is out of date. Run python3 build.py and commit it."; exit 1; }
+      - name: API functions load
+        run: for f in api/*.js; do node --check "$f"; done
