@@ -38,7 +38,7 @@ const TTL = [
 ];
 const ttlFor = (url, type) => type.startsWith('image/') ? 120 : (TTL.find(([re]) => re.test(url))?.[1] ?? 600); // resort reports: 10 min
 const allowed = host => ALLOW.some(d => host === d || host.endsWith('.' + d));
-const { cached } = require('./_cache');
+const { cached, fetchedAt } = require('./_cache');
 // Hosts that rate-limit: their JSON goes through the server-side cache, so a 429 serves the last good copy.
 const KEEPS = /(^|\.)(open-meteo\.com|wcc\.sc\.egov\.usda\.gov)$/;
 
@@ -60,6 +60,7 @@ module.exports = async (req, res) => {
       res.setHeader('Content-Type', hit.value.type);
       res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Fetched-At', String(fetchedAt(hit)));
       res.setHeader('X-NFOPD-Cache', hit.stale ? `stale ${hit.age}s` : hit.age ? `hit ${hit.age}s` : 'miss');
       res.setHeader('Cache-Control', hit.stale ? 'public, max-age=60, s-maxage=600' : `public, max-age=60, s-maxage=${Math.max(300, ttl - hit.age)}, stale-while-revalidate=1800`);
       return res.end(hit.value.body);
@@ -76,6 +77,7 @@ module.exports = async (req, res) => {
     const type = r.headers.get('content-type') || 'application/octet-stream';
     res.statusCode = r.status;
     res.setHeader('Content-Type', type);
+    res.setHeader('X-Fetched-At', String(Date.now()));
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox"); // proxied bytes never run as a page here
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', r.ok ? `public, max-age=60, s-maxage=${ttlFor(target.href, type)}, stale-while-revalidate=1800` : 'no-store');

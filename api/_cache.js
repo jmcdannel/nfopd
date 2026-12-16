@@ -30,4 +30,7 @@ async function cached(key, ttl, fn) {
   }
 }
 
-module.exports = { cached };
+// When the upstream copy behind a hit was fetched (epoch ms). Sent as X-Fetched-At so pages can say "as of".
+const fetchedAt = hit => Date.now() - (hit.age || 0) * 1000;
+
+module.exports = { cached, fetchedAt };
