@@ -25,7 +25,9 @@ const snowHour = (p, tF, twF) => (!p || tF == null ? 0 : p * snowFraction(twF, t
 
 // Model sets: NOAA's US-only models at home, the best regional ones abroad. [Open-Meteo name, NFOPD id]
 const SETS = {
-  na: [['ncep_nbm_conus', 'nbm'], ['ncep_hrrr_conus', 'hrrr'], ['gfs_seamless', 'gfs'], ['ecmwf_ifs025', 'ecmwf'], ['gem_seamless', 'gem'], ['icon_seamless', 'icon']],
+  na: [['ncep_nbm_conus', 'nbm'], ['ncep_hrrr_conus', 'hrrr'], ['gfs_seamless', 'gfs'], ['ecmwf_ifs025', 'ecmwf'], ['gem_seamless', 'gem'], ['icon_seamless', 'icon'],
+    // On trial: shown and scored, not blended (nfopd.html skips MODELS[id].trial in blendOf).
+    ['ncep_rrfs_conus', 'rrfs'], ['ecmwf_aifs025_single', 'aifs']],
   eu: [['gfs_seamless', 'gfs'], ['ecmwf_ifs025', 'ecmwf'], ['icon_seamless', 'icon'], ['meteofrance_seamless', 'mf'], ['ukmo_seamless', 'ukmo'], ['gem_seamless', 'gem']],
   jp: [['gfs_seamless', 'gfs'], ['ecmwf_ifs025', 'ecmwf'], ['icon_seamless', 'icon'], ['jma_seamless', 'jma'], ['ukmo_seamless', 'ukmo'], ['gem_seamless', 'gem']],
   sh: [['gfs_seamless', 'gfs'], ['ecmwf_ifs025', 'ecmwf'], ['icon_seamless', 'icon'], ['ukmo_seamless', 'ukmo'], ['bom_access_global', 'bom'], ['gem_seamless', 'gem']],
