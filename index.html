@@ -2076,7 +2076,7 @@ function hourlyChart(grid, r) {
     `<path d="M${X(0)} ${yW(0)} ${grid.gust.map((v, i) => `L${X(i) + xw / 2} ${yW(v || grid.wind[i] || 0).toFixed(1)}`).join(' ')} L${X(N - 1) + xw / 2} ${yW(0)} Z" fill="var(--snow-edge)" opacity=".2"/><path d="${line(grid.wind.map(v => v ?? 0), yW)}" fill="none" stroke="var(--snow-edge)" stroke-width="2" stroke-linejoin="round"/>`);
 
   const total = sum(grid.snow), where = grid.source === 'model' ? 'model' : 'NWS';
-  return `<div class="chart-scroll hc" data-xw="${xw}" data-pad="${padL}"><div class="hc-in" style="width:${W}px">
+  return `<div class="chart-scroll hc" data-xw="${xw}" data-pad="${padL}" tabindex="0" role="region" aria-label="Hourly forecast chart, scrolls sideways"><div class="hc-in" style="width:${W}px">
     ${title('Snowfall', `Inches per hour · each day's total beside its date · ${fmtIn(total)}" over the 7 days (${where})`)}${snowSvg}
     ${title('Temperature', `°F at ${fmtFt(grid.elev)} ft · dashed line is freezing`)}${tempSvg}
     ${title('Snow level', `Feet · ${grid.source === 'model' ? 'approximate · ' : ''}snow above the blue line, rain below it · the band is the mountain, base to summit`)}${levelSvg}
@@ -2719,7 +2719,7 @@ async function tabSummary(el, r) {
     const rp = rep.value, sn = snotel.value, hm = hourly.value;
     tlNow = { v: rp?.new24 ?? sn?.new24 ?? hm?.summit?.p24 ?? null, src: rp?.new24 != null ? 'Resort snow report' : sn?.new24 != null ? `SNOTEL ${sn.station.name}` : hm ? 'Model estimate' : 'No reading yet' };
     drawTl();
-    fill('s-xcheck', `<div class="table-scroll"><table><thead><tr><th>Source</th><th>New snow</th><th>Depth</th><th style="text-align:left">Details</th></tr></thead><tbody>
+    fill('s-xcheck', `<div class="table-scroll" tabindex="0" role="region" aria-label="Snow cross-check table, scrolls sideways"><table><thead><tr><th>Source</th><th>New snow</th><th>Depth</th><th style="text-align:left">Details</th></tr></thead><tbody>
       <tr><td>Resort report</td><td>${rp?.new24 != null ? fmtIn(rp.new24) + '"' : '–'}</td><td>${rp?.base != null ? (typeof rp.base === 'string' ? esc(rp.base) : fmtIn(rp.base) + '"') : '–'}</td><td style="text-align:left" class="mute">${rp ? `${rp.updated ? 'Updated ' + esc(rp.updated) + ' · ' : ''}<a href="${esc(httpsUrl(reportFor(r)?.page) || r.site)}" target="_blank" rel="noopener">source</a>` : reportFor(r) ? errText(rep.reason) : 'No snow report is available for this resort'}</td></tr>
       <tr><td>SNOTEL, observed</td><td>${sn ? fmtIn(sn.new24) + '"' : '–'}</td><td>${sn?.depth != null ? fmtIn(sn.depth) + '"' : '–'}</td><td style="text-align:left" class="mute">${sn ? `${esc(sn.station.name)}, ${fmtFt(sn.station.elev)} ft, ${sn.station.km} km away · water +${fmtIn(sn.swe24)}"` : errText(snotel.reason) || 'No station within 45 km'}</td></tr>
       <tr><td>Model, ${isUS(r) ? 'HRRR/GFS' : 'GFS'}</td><td>${hm ? fmtIn(hm.summit.p24) + '"' : '–'}</td><td>${hm?.summit?.depth != null ? fmtIn(hm.summit.depth) + '"' : '–'}</td><td style="text-align:left" class="mute">${hm ? `Upper mountain · base ${fmtIn(hm.base.p24)}" · last 72h ${fmtIn(hm.summit.p72)}"` : errText(hourly.reason)}</td></tr>
@@ -2768,7 +2768,7 @@ function drawForecast(r, models, grid, elev, ens) {
   fill('f-chart', dailyChart(days.slice(Math.max(0, days.findIndex(d => !d.past) - 7))) + `<p class="mute small" style="margin:0">Snow quality comes from the blended snow-to-liquid ratio.${ens && !ens.error ? ` Odds and confidence come from ${ens.members} ensemble runs (${ens.used.join(' and ')}).` : ''}</p>`);
   const ids = [...(isUS(r) ? ['nws'] : []), ...(models.ids || Object.values(OM))], show = fut.slice(0, 10), ed = Object.fromEntries((ens?.daily || []).map(x => [x.key, x]));
   const row = (id, label, src) => { const vals = show.map(d => d.vals[id]); if (vals.every(v => v == null)) return ''; return `<tr><td>${esc(label)}<span class="src-tag">${esc(src)}</span></td>${vals.map(v => `<td>${v == null ? '<span class="mute">–</span>' : fmtIn(v)}</td>`).join('')}<td><b>${fmtIn(sum(vals))}</b></td></tr>`; };
-  fill('f-models', `<div class="table-scroll"><table><thead><tr><th>Model</th>${show.map(d => { const l = dayLabel(d.key); return `<th>${l.dow} ${l.dom}</th>`; }).join('')}<th>Total</th></tr></thead><tbody>
+  fill('f-models', `<div class="table-scroll" tabindex="0" role="region" aria-label="Model forecast table, scrolls sideways"><table><thead><tr><th>Model</th>${show.map(d => { const l = dayLabel(d.key); return `<th>${l.dow} ${l.dom}</th>`; }).join('')}<th>Total</th></tr></thead><tbody>
     ${ids.map(id => row(id, MODELS[id].label, MODELS[id].src)).join('')}
     <tr class="blend"><td>NFOPD blend</td>${show.map(d => `<td>${fmtIn(d.v)}</td>`).join('')}<td>${fmtIn(sum(show.map(d => d.v)))}</td></tr>
     ${ens?.daily ? `<tr><td>Chance of 1"+</td>${show.map(d => `<td>${ed[d.key]?.p1 != null ? ed[d.key].p1 + '%' : '–'}</td>`).join('')}<td></td></tr><tr><td>Chance of 6"+</td>${show.map(d => `<td>${ed[d.key]?.p6 != null ? ed[d.key].p6 + '%' : '–'}</td>`).join('')}<td></td></tr>` : ''}
@@ -2801,7 +2801,7 @@ async function accuracyPanel(r) {
   let v;
   try { v = await getVerify(r); } catch (e) { fill('a-5', `<p class="empty">${esc(e.message || e)}.${isUS(r) ? '' : ' SNOTEL gauges are US-only, so resorts outside the US have no track record yet.'}</p>`); fill('f-acc', ''); return; }
   const last = v.days.slice(-5).reverse(), wv = x => x == null ? '<span class="mute">–</span>' : `${fmtWater(x)}"`;
-  fill('a-5', `<div class="table-scroll"><table><thead><tr><th>Day</th><th>Snow measured</th><th>Water measured</th><th>Forecast 1 day before</th><th>3 days before</th><th>5 days before</th></tr></thead><tbody>
+  fill('a-5', `<div class="table-scroll" tabindex="0" role="region" aria-label="Day-by-day track record table, scrolls sideways"><table><thead><tr><th>Day</th><th>Snow measured</th><th>Water measured</th><th>Forecast 1 day before</th><th>3 days before</th><th>5 days before</th></tr></thead><tbody>
     ${last.map(d => `<tr><td>${esc(dayLabel(d.d).dow)} ${esc(dayLabel(d.d).md)}</td><td><b>${d.snow == null ? '–' : fmtIn(d.snow) + '"'}</b></td><td><b>${wv(d.o)}</b></td><td>${wv(d.f1)}${hitTag(d.f1, d.o)}</td><td>${wv(d.f3)}${hitTag(d.f3, d.o)}</td><td>${wv(d.f5)}${hitTag(d.f5, d.o)}</td></tr>`).join('')}
     </tbody></table></div><p class="mute small" style="margin:0;max-width:75ch">Snow measured is the depth gain on the ${esc(v.station.name)} snow pillow (${fmtFt(v.station.elev)} ft), which reads low when new snow settles. Water is the gauge's precipitation, compared with the NFOPD blend's precipitation forecast issued 1, 3 and 5 days earlier. Roughly 0.1" of water makes 1" to 1.5" of snow.</p>`);
   const t = v.table, b3 = t.blend?.[3], pct = x => x == null ? '–' : `${x > 0 ? '+' : ''}${Math.round(x * 100)}%`;
@@ -2812,7 +2812,7 @@ async function accuracyPanel(r) {
     .map(([id, l]) => t[id] && Object.values(t[id]).some(Boolean) ? `<tr${id === 'blend' ? ' class="blend"' : ''}><td>${l}</td>${[1, 3, 5].map(L => cell(t[id][L])).join('')}</tr>` : '').join('');
   fill('f-acc', `<p class="call" style="margin:0;max-width:62ch">${esc(verdict)}</p>${accChart(v.days)}
     <div class="legend"><span><i style="background:var(--snow)"></i>Measured at SNOTEL</span><span><i style="background:var(--lamp);border-radius:50%;width:9px;height:9px"></i>Forecast 1 day ahead</span><span><i style="background:var(--blaze);height:2px"></i>Forecast 3 days ahead</span></div>
-    <div class="table-scroll"><table><thead><tr><th>Forecast</th><th>1 day ahead</th><th>3 days ahead</th><th>5 days ahead</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Forecast error table, scrolls sideways"><table><thead><tr><th>Forecast</th><th>1 day ahead</th><th>3 days ahead</th><th>5 days ahead</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="mute small" style="margin:0;max-width:75ch">Each cell shows storm days caught, then how far total forecast precipitation ran over (+) or under (−) what fell. A storm day is 0.15" or more of water at the ${esc(v.station.name)} SNOTEL gauge (${fmtFt(v.station.elev)} ft), roughly 2" of snow. Forecasts are the model runs issued 1, 3 and 5 days before each day, from Open-Meteo's archive. Amounts are water, not snow depth, because water is what both sides measure the same way.</p>`);
 }
 const fmtWater = x => x < 0.005 ? '0' : x < 1 ? x.toFixed(2).replace(/^0/, '') : x.toFixed(1);
@@ -2917,7 +2917,7 @@ async function tabReport(el, r) {
   }
   fill('r-snotel', s ? `<div class="report-grid"><div class="kv"><span class="k">Snow depth</span><span class="v">${fmtIn(s.depth)}"</span></div><div class="kv"><span class="k">24h depth gain</span><span class="v">${fmtIn(s.new24)}"</span></div><div class="kv"><span class="k">Snow water</span><span class="v">${fmtIn(s.swe)}"</span></div><div class="kv"><span class="k">24h water gain</span><span class="v">${fmtIn(s.swe24)}"</span></div></div>
     <p class="mute small" style="margin:0">${esc(s.station.name)} (${esc(s.station.triplet)}), ${fmtFt(s.station.elev)} ft, ${s.station.km} km from the resort · reading ${esc(s.time)} local standard time · <a href="https://wcc.sc.egov.usda.gov/nwcc/site?sitenum=${esc(s.station.triplet.split(':')[0])}" target="_blank" rel="noopener">station page</a></p>
-    ${s.daily.length ? `<div class="table-scroll"><table><thead><tr><th>Date</th>${s.daily.slice(-10).map(d => `<th>${esc(dayLabel(d.d).md)}</th>`).join('')}</tr></thead><tbody><tr><td>Depth</td>${s.daily.slice(-10).map(d => `<td>${fmtIn(d.depth)}"</td>`).join('')}</tr><tr><td>Water</td>${s.daily.slice(-10).map(d => `<td>${fmtIn(d.swe)}"</td>`).join('')}</tr></tbody></table></div>` : ''}`
+    ${s.daily.length ? `<div class="table-scroll" tabindex="0" role="region" aria-label="SNOTEL readings table, scrolls sideways"><table><thead><tr><th>Date</th>${s.daily.slice(-10).map(d => `<th>${esc(dayLabel(d.d).md)}</th>`).join('')}</tr></thead><tbody><tr><td>Depth</td>${s.daily.slice(-10).map(d => `<td>${fmtIn(d.depth)}"</td>`).join('')}</tr><tr><td>Water</td>${s.daily.slice(-10).map(d => `<td>${fmtIn(d.swe)}"</td>`).join('')}</tr></tbody></table></div>` : ''}`
     : sn.reason ? errBox('SNOTEL', sn.reason) : '<p class="empty">No SNOTEL station within 45 km.</p>');
 }
 
@@ -2956,7 +2956,7 @@ function seasonHtml(x) {
   const kv = (k, v) => `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`;
   return `<div class="report-grid">${kv('Season snowfall', fmtIn(x.total) + '"')}${kv('Days with 1"+', x.days)}${x.big ? kv('Biggest day', `${fmtIn(x.big.v)}" <span class="mute small">${esc(dayLabel(x.big.d).md)}</span>`) : ''}
     ${x.med ? kv('Snowpack vs normal', x.med.pct != null ? x.med.pct + '%' : '–') : ''}</div>
-    ${x.months.length ? `<div class="table-scroll"><table><thead><tr><th>Month</th>${x.months.map(m => `<th>${mon(m.m)}</th>`).join('')}</tr></thead><tbody><tr><td>Snowfall</td>${x.months.map(m => `<td>${fmtIn(m.v)}"<span class="meter" style="--v:${Math.round(m.v / top * 100)}%;--c:var(--ice)"><i></i></span></td>`).join('')}</tr></tbody></table></div>` : ''}
+    ${x.months.length ? `<div class="table-scroll" tabindex="0" role="region" aria-label="Season by month table, scrolls sideways"><table><thead><tr><th>Month</th>${x.months.map(m => `<th>${mon(m.m)}</th>`).join('')}</tr></thead><tbody><tr><td>Snowfall</td>${x.months.map(m => `<td>${fmtIn(m.v)}"<span class="meter" style="--v:${Math.round(m.v / top * 100)}%;--c:var(--ice)"><i></i></span></td>`).join('')}</tr></tbody></table></div>` : ''}
     <p class="mute small" style="margin:0">Since ${esc(dayLabel(x.start).md)}, upper mountain. Modeled from the ERA5 and ECMWF reanalysis, hour by hour at this elevation, so treat it as an estimate, not a measurement.${x.med ? ` Snowpack: ${esc(x.med.station)} SNOTEL holds ${fmtIn(x.med.swe)}" of water against a 30-year median of ${fmtIn(x.med.median)}" for this date.` : ''}</p>`;
 }
 
@@ -2994,7 +2994,7 @@ function countHtml(r, rep, sn, hm) {
   return `<div class="bs">
     <p class="bs-verdict">${esc(verdict)}<small>${line}</small></p>
     <div class="bs-scale" role="img" aria-label="${esc(verdict)}${b.ratio != null ? `: reported snow is ${b.ratio.toFixed(1)} times the measured snow` : ''}">${COUNT_BANDS.map((band, i) => `<span class="${i === b.band ? 'on' : ''}" style="--c:${band[2]}">${band[1]}</span>`).join('')}${x != null ? `<i class="bs-mark" style="--x:${x}%"></i>` : ''}</div>
-    ${b.windows.length ? `<div class="table-scroll"><table><thead><tr><th>Window</th><th>Resort says</th><th>Gauge depth gain</th><th>Gauge water gain</th><th>Model estimate</th></tr></thead><tbody>${b.windows.map(w => `<tr><td>${w.label}</td><td>${fmtIn(w.said)}"</td><td>${w.depth != null ? fmtIn(w.depth) + '"' : '–'}</td><td>${w.water != null ? fmtIn(w.water) + '"' : '–'}</td><td>${hm && w.key && hm.summit[w.key] != null ? fmtIn(hm.summit[w.key]) + '"' : '–'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${b.windows.length ? `<div class="table-scroll" tabindex="0" role="region" aria-label="Report check table, scrolls sideways"><table><thead><tr><th>Window</th><th>Resort says</th><th>Gauge depth gain</th><th>Gauge water gain</th><th>Model estimate</th></tr></thead><tbody>${b.windows.map(w => `<tr><td>${w.label}</td><td>${fmtIn(w.said)}"</td><td>${w.depth != null ? fmtIn(w.depth) + '"' : '–'}</td><td>${w.water != null ? fmtIn(w.water) + '"' : '–'}</td><td>${hm && w.key && hm.summit[w.key] != null ? fmtIn(hm.summit[w.key]) + '"' : '–'}</td></tr>`).join('')}</tbody></table></div>` : ''}
     <p class="mute small" style="margin:0">Gauge: ${esc(sn.station.name)} SNOTEL, ${fmtFt(sn.station.elev)} ft, ${sn.station.km} km away. The gauge's snow is taken as the larger of its depth gain and ten times its water gain, because the pack settles while it snows. It still reads lower than a fresh count on the upper mountain, so up to 30% more than the gauge is scored as straight.${rep.via ? ` Report via ${esc(rep.via)}.` : ''}</p>
   </div>`;
 }
