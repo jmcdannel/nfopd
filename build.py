@@ -8,6 +8,7 @@
   Make snapshot.json first: run `python3 serve.py`, open http://127.0.0.1:8765, then run
   `await NFOPD.saveSnapshot()` in the browser console.
 """
+import hashlib
 import json
 import os
 import subprocess
@@ -77,7 +78,11 @@ ANALYTICS = (
     "<script>window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };</script>"
     '<script defer src="/_vercel/speed-insights/script.js"></script>'
 )
-(HERE / "index.html").write_text(SKELETON + page + ANALYTICS + PWA + sentry_snippet(SENTRY_DSN) + "</body></html>\n", "utf-8")
+# Each release gets its own browser-cache version, so results cached by an older page are dropped on deploy.
+CACHE_SRC = "const CACHE_V = 'v6:';"
+assert CACHE_SRC in page, "CACHE_V line not found"
+web = page.replace(CACHE_SRC, "const CACHE_V = 'b%s:';" % hashlib.sha1((HERE / "nfopd.html").read_bytes()).hexdigest()[:8])
+(HERE / "index.html").write_text(SKELETON + web + ANALYTICS + PWA + sentry_snippet(SENTRY_DSN) + "</body></html>\n", "utf-8")
 print("index.html written" + (" (Sentry on)" if SENTRY_DSN else " (Sentry off: no DSN set)"))
 
 snap_path = HERE / "snapshot.json"
