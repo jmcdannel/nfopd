@@ -337,6 +337,7 @@ select.plain { appearance: none; background: var(--night-2) url("data:image/svg+
 .tabs a[aria-current="page"] { color: var(--snow); border-bottom-color: var(--blaze); }
 
 .chart-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.acc-chart { display: flex; align-items: flex-start; } .acc-chart .chart-scroll { flex: 1; min-width: 0; } .acc-y { flex: none; display: block; }
 .chart-scroll svg { display: block; }
 /* Hourly forecast: four stacked charts, sticky titles, one hover line */
 .hc-in { position: relative; display: grid; touch-action: pan-x pan-y; }
@@ -1290,7 +1291,7 @@ const MEM = new Map();
 const INFLIGHT = new Map();
 // Data this device fetched is also kept in IndexedDB: reused while fresh, and shown (marked stale) when a source is down.
 // Bump CACHE_V whenever a cached data shape changes, so devices drop entries saved by older code.
-const CACHE_V = 'b6760787f:';
+const CACHE_V = 'bf933611a:';
 const Disk = {
   db: null,
   open() {
@@ -2827,8 +2828,9 @@ function accChart(days) {
   const bw = 16, gap = 6, padL = 52, padR = 10, padT = 14, padB = 34, Hh = 200, W = padL + padR + days.length * (bw + gap);
   const top = Math.max(0.4, ...days.map(d => Math.max(d.o ?? 0, d.f1 ?? 0, d.f3 ?? 0)));
   const max = Math.ceil(top * 4) / 4, y = v => padT + (Hh - padT - padB) * (1 - Math.min(v, max) / max);
-  let s = `<svg role="img" aria-label="Measured versus forecast precipitation, last 30 days" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}">`;
-  for (const v of [0, max / 2, max]) s += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(${v ? '--rule-2' : '--mute'})"/><text x="${padL - 8}" y="${y(v) + 5}" text-anchor="end" font-size="14" fill="var(--mute)">${round(v, 2)}"</text>`;
+  // The inch labels sit in their own column outside the scroller, so they stay visible when the chart opens scrolled to today.
+  let s = `<svg role="img" aria-label="Measured versus forecast precipitation, last 30 days" viewBox="${padL} 0 ${W - padL} ${Hh}" width="${W - padL}" height="${Hh}">`, ax = '';
+  for (const v of [0, max / 2, max]) { s += `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" stroke="var(${v ? '--rule-2' : '--mute'})"/>`; ax += `<text x="${padL - 8}" y="${y(v) + 5}" text-anchor="end" font-size="14" fill="var(--mute)">${round(v, 2)}"</text>`; }
   const cx = i => padL + i * (bw + gap) + gap / 2 + bw / 2;
   days.forEach((d, i) => {
     s += `<rect x="${cx(i) - bw / 2}" y="${y(d.o || 0)}" width="${bw}" height="${y(0) - y(d.o || 0)}" rx="2" fill="var(--snow)"><title>${dayLabel(d.d).md}: measured ${d.o}"${d.f1 != null ? `, 1-day forecast ${d.f1}"` : ''}${d.f3 != null ? `, 3-day forecast ${d.f3}"` : ''}</title></rect>`;
@@ -2836,7 +2838,7 @@ function accChart(days) {
   });
   s += `<path d="${days.map((d, i) => d.f3 == null ? '' : `${i && days[i - 1].f3 != null ? 'L' : 'M'}${cx(i)} ${y(d.f3)}`).join('')}" fill="none" stroke="var(--blaze)" stroke-width="3"/>`;
   days.forEach((d, i) => { if (d.f1 != null) s += `<circle cx="${cx(i)}" cy="${y(d.f1)}" r="4.5" fill="var(--lamp)" stroke="var(--night)" stroke-width="1.5"/>`; });
-  return `<div class="chart-scroll" data-scroll="${W}" tabindex="0" role="region" aria-label="Track record chart, scrolls sideways">${s}</svg></div>`;
+  return `<div class="acc-chart"><svg class="acc-y" aria-hidden="true" viewBox="0 0 ${padL} ${Hh}" width="${padL}" height="${Hh}">${ax}</svg><div class="chart-scroll" data-scroll="${W}" tabindex="0" role="region" aria-label="Track record chart, scrolls sideways">${s}</svg></div></div>`;
 }
 
 async function tabNoaa(el, r) {
