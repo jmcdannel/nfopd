@@ -217,6 +217,11 @@ select.plain { appearance: none; background: var(--night-2) url("data:image/svg+
 .near-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--ice); font: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; }
 .linkbtn:hover { color: var(--snow); }
+.alerts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 14px; color: var(--mute); }
+.alerts:empty { display: none; }
+.alerts p { margin: 0; }
+.alerts b { color: var(--snow); font-weight: 600; }
+.alerts label { display: inline-flex; align-items: center; gap: 8px; }
 .fav-row { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 14px; align-items: end; }
 .fav-now { display: grid; gap: 4px; padding: 12px 14px 9px; background: var(--night-3); border-radius: 8px; background-image: repeating-linear-gradient(90deg, var(--blaze) 0 10px, transparent 10px 13px); background-size: 100% 4px; background-repeat: no-repeat; }
 .fav-now b { font: 800 36px/1 var(--f-sign); font-variant-numeric: tabular-nums; }
@@ -536,12 +541,17 @@ footer p { max-width: 90ch; margin: 0 0 6px; }
 'use strict';
 // ---------------------------------------------------------------- constants
 const UA = 'NFOPD/1.0 (No Friends On Powder Days snow app; github.com/jmcdannel/nfopd)';
+// The blocks between server:start and server:end are copied by build.py into api/_resorts.js, so the powder alert job
+// (api/alerts.js) reads the same resort list, snow reports and blend as the page.
+// server:start
 const MIN = 60e3, H = 3600e3, DAY = 864e5;
+// server:end
 const TABS = ['summary', 'forecast', 'noaa', 'report', 'cams', 'discussion', 'accuracy'];
 const TAB_LABEL = { summary: 'Summary', forecast: 'Snow Forecast', accuracy: 'Accuracy', noaa: 'NOAA 7-Day', report: 'Snow Report', cams: 'Cams', discussion: 'Discussions' };
 const REGIONS = ['Idaho', 'Northern Rockies', 'Utah', 'Colorado', 'Pacific Northwest', 'California & Nevada', 'Southwest', 'Alaska', 'Midwest', 'Northeast', 'Southeast',
   'British Columbia', 'Alberta', 'Quebec', 'Ontario', 'Prairies', 'Atlantic Canada', 'Yukon',
   'France', 'Switzerland', 'Austria', 'Italy', 'Germany', 'Pyrenees', 'Scandinavia', 'Eastern Europe', 'Japan', 'Korea & China', 'Australia', 'New Zealand', 'South America'];
+// server:start
 // Region groups offered on the home page and map. Everything else is a single region.
 const GROUPS = {
   West: ['Idaho', 'Northern Rockies', 'Utah', 'Colorado', 'Pacific Northwest', 'California & Nevada', 'Southwest', 'Alaska', 'British Columbia', 'Alberta'],
@@ -1020,6 +1030,7 @@ const REPORTS = {
     return { overnight: g('snow_12'), new24: g('snow_24'), new48: g('snow_48'), base: g('base_hm'), summit: g('base_pp') ?? g('base_top') };
   } },
 };
+// server:end
 // Webcams: still images the resorts publish. `bust` adds a timestamp because those servers cache aggressively.
 const CAMS = {
   tamarack: { cams: [
@@ -1181,10 +1192,12 @@ Object.assign(CAMS, {
   "courchevel": { cams: [{ name: "Saulire", image: "https://api.skaping.com/C9SuH-sr8nl-OLDoV-hO4lk/media/latest/large.jpg", page: "https://courchevel.com/en/livecams/webcam/", bust: true }, { name: "Chenus", image: "https://api.skaping.com/SUG72-Cfbw4-pUxuG-q6Kce/media/latest/large.jpg", page: "https://courchevel.com/en/livecams/webcam/", bust: true }, { name: "La Croisette", image: "https://api.skaping.com/VLkw8-AYUpn-cHxmH-Ayesm/media/latest/large.jpg", page: "https://courchevel.com/en/livecams/webcam/", bust: true }, { name: "Le Signal", image: "https://api.skaping.com/pWfQi-2gt37-n9ACU-ciSIg/media/latest/large.jpg", page: "https://courchevel.com/en/livecams/webcam/", bust: true }] },
   "alpe-d-huez-grand-domaine": { cams: [{ name: "Pic Blanc", image: "https://api.skaping.com/4gdUN-xO1xC-Aux4k-b3fQK/media/latest/large.jpg", page: "https://www.alpedhuez.com/en/webcams/", bust: true }, { name: "Le Signal", image: "https://api.skaping.com/3yFPT-NKkOT-IjVfX-6sxAO/media/latest/large.jpg", page: "https://www.alpedhuez.com/en/webcams/", bust: true }, { name: "Vaujany - Montfrais", image: "https://api.skaping.com/t2FTM-pJxK5-VkeYR-Gf7sN/media/latest/large.jpg", page: "https://www.alpedhuez.com/en/webcams/", bust: true }, { name: "Auris - Signal de l’Homme", image: "https://api.skaping.com/3MhdR-NcGOW-t70O6-Jqo1M/media/latest/large.jpg", page: "https://www.alpedhuez.com/en/webcams/", bust: true }] },
 });
+// server:start
 // OnTheSnow and SnoCountry ids for resorts without a reader of their own: [onthesnowId, snocountryId], 0 = none.
 const AGG = {"49-north-mountain-resort":[1,509001],"alpental":[804,425715],"badger-mountain-ski-area":[0,509010],"bluewood":[63,509003],"crystal":[124,206002],"loup-loup-ski-bowl":[0,509007],"mission-ridge-wa":[238,509002],"mt-baker":[266,206003],"mt-spokane":[286,509005],"stevens-pass":[427,206004],"summit-west":[466,425713],"white-pass-ski-area":[494,509004],"anthony-lakes-mountain-resort":[16,503001],"hoodoo-ski-area":[180,503003],"mount-ashland":[264,503008],"mt-bachelor":[265,503004],"mt-hood-meadows-ski-resort":[274,503006],"mt-hood-skibowl":[275,503007],"timberline-lodge-ski-area":[470,503009],"willamette-pass":[502,503010],"bogus-basin":[65,208001],"brundage":[87,208002],"kelly-canyon-ski-resort":[195,208015],"lookout-pass":[215,208004],"magic-mountain":[226,208005],"pebble-creek":[316,208006],"pomerelle":[323,208007],"schweitzer":[350,208008],"silver-mountain":[363,208009],"soldier-mountain":[0,208013],"sun-valley":[440,208012],"tamarack":[1554,208021],"big-sky":[48,406002],"blacktail-mountain-ski-area":[56,406015],"bridger-bowl":[81,406003],"discovery-ski-area":[133,406004],"great-divide-ski-area":[160,406005],"lost-trail":[217,406014],"montana-snowbowl":[247,406008],"red-lodge-mountain":[335,406009],"showdown":[359,406011],"teton-pass-ski-resort":[460,0],"whitefish":[46,406001],"grand-targhee":[157,307002],"hogadon-basin-ski-area":[176,307003],"jackson-hole":[191,307008],"meadowlark-ski-area":[3545,307013],"sleeping-giant-winter-sports-area":[2902,307010],"snow-king-mountain":[12,307006],"snowy-range":[410,307011],"white-pine-resort":[495,307016],"alta":[10,801001],"beaver-mountain":[37,801002],"brian-head-resort":[80,801013],"brighton":[82,801003],"cherry-peak-ski-area":[0,801017],"deer-valley-resort":[129,801004],"eagle-point":[2907,801014],"nordic-valley-resort-wolf-mountain":[296,801016],"park-city-mountain-resort":[314,801006],"powder-mountain-ski-resort":[325,801008],"snowbasin-resort":[403,801009],"snowbird":[404,801010],"solitude-mountain-resort":[413,801011],"sundance-resort":[442,801012],"arapahoe-basin":[20,303001],"aspen-highlands":[0,303004],"aspen-mountain":[25,303003],"beaver-creek-resort-arrowhead-mountain":[36,303005],"breckenridge-ski-resort":[77,303007],"buttermilk":[0,303027],"ski-cooper":[372,719003],"copper-mountain":[113,303009],"crested-butte-mountain-resort":[120,303010],"echo-mountain":[1673,720001],"eldora":[143,303011],"granby-ranch":[365,303018],"howelson-hill-ski-area":[181,303013],"keystone":[197,303014],"loveland-basin-ski-area":[220,303015],"monarch-mountain":[240,719002],"powderhorn":[329,303016],"purgatory-resort":[330,303017],"aspen-snowmass":[0,303020],"steamboat":[425,303021],"sunlight-mountain-resort":[445,303019],"telluride-ski-area":[456,303022],"vail":[482,303023],"winter-park-resort":[507,303024],"wolf-creek":[511,303025],"angel-fire-resort":[14,505001],"pajarito-mountain":[309,505002],"red-river-ski-area":[337,505003],"sandia-peak-ski-area":[345,505004],"sipapu-ski-and-summer-resort":[366,505006],"ski-apache":[367,505007],"ski-santa-fe-santa-fe-q38555":[346,505005],"taos":[454,505009],"arizona-snowbowl":[21,602001],"sunrise-park-resort":[446,602003],"bear-mountain":[43,909002],"bear-valley":[34,209002],"boreal-mountain-resort":[67,916002],"dodge-ridge-ski-area":[134,209003],"donner-ski-ranch":[135,916003],"heavenly-mountain-resort":[169,916004],"homewood-ski-area":[179,916009],"june-mountain":[194,619001],"kirkwood-mountain-resort":[201,209004],"mammoth":[227,619002],"mountain-high":[261,619006],"mt-baldy":[267,909004],"mt-shasta-ski-park":[285,916006],"northstar-at-tahoe-resort":[299,916007],"palisades":[419,916011],"sierra-at-tahoe-ski-resort":[362,916008],"china-peak-mountain-resort":[361,209005],"snow-summit":[400,909001],"snow-valley-mountain-resort":[402,909005],"soda-springs":[411,916010],"sugar-bowl-resort":[432,916012],"tahoe-donner-downhill-ski-area":[451,916013],"badger-pass-ski-area":[29,209001],"diamond-peak":[132,702001],"snobowl-bike-and-ski-area":[2906,0],"lee-canyon":[209,702002],"mount-rose-ski-tahoe":[283,702003],"alyeska-resort":[11,907002],"eaglecrest-ski-area":[141,907003],"hilltop-ski-area":[2908,0],"apex-mountain-resort":[17,604001],"mt-baldy-family-ski-area":[1092,604019],"big-white-ski-resort":[50,604004],"cypress-mountain":[127,604008],"fairmont-hot-springs":[0,604009],"fernie-alpine-resort":[146,604010],"grouse-mountain":[163,604012],"hudson-bay-mountain":[1341,604034],"kicking-horse-resort":[1093,250002],"kimberley-alpine-resort":[199,604015],"manning-park-resort":[3679,604017],"mount-timothy":[3778,0],"mt-seymour":[284,604031],"mount-washington-alpine-resort":[288,604023],"panorama-mountain-resort":[312,604025],"powder-king-mountain-resort":[3777,604027],"red-mountain-resort":[336,604029],"revelstoke-mountain-resort":[2804,604021],"sasquatch-mountain-resort":[3629,604014],"sun-peaks-resort":[438,604042],"whistler-blackcomb":[493,604038],"whitewater-ski-resort":[499,604040],"banff-sunshine-village":[448,403022],"canyon-ski-resort-ski-red-deer":[0,403003],"castle-mountain-resort":[1346,403020],"lake-louise-ski-area":[368,403008],"marmot-basin":[229,403009],"mt-norquay":[802,403001],"nakiska":[292,403011],"winsport-canada-olympic-park":[1343,403002],"silver-star-mountain-resort":[364,604033]};
 // Eastern North America and abroad: OnTheSnow only, matched by name within the same state or country.
 Object.assign(AGG, {"hunter-mountain":[184,0],"saddleback-mountain":[343,0],"massanutten-resort":[232,0],"cranmore-mountain-resort":[119,0],"wildcat-mountain":[501,0],"sugar-mountain-resort":[434,0],"stowe-mountain-resort":[429,0],"bolton-valley-resort":[66,0],"mountain-creek":[259,0],"snowshoe-mountain":[407,0],"stratton-mountain-resort":[430,0],"mont-sainte-anne":[248,0],"black-mountain-of-maine":[3781,0],"mont-orford":[242,0],"waterville-valley-resort":[489,0],"blue-mountain-resort":[59,0],"smugglers-notch-resort":[395,0],"sugarbush-resort":[435,0],"attitash-mountain-resort":[27,0],"pico-mountain-resort":[319,0],"sunday-river":[443,0],"mad-river-glen":[222,0],"mount-abram":[249,0],"terry-peak-ski-area":[459,0],"mont-sutton":[245,0],"bristol-mountain-ski-resort":[83,0],"burke-mountain-resort":[91,0],"ragged-mountain-resort":[333,0],"black-mountain":[54,0],"station-touristique-du-massif-du-sud":[3367,0],"tenney-mountain-resort":[458,0],"mount-sunapee":[287,0],"loon-mountain-resort":[216,0],"bretton-woods-ski-area":[78,0],"west-mountain-ski-resort":[491,0],"windham-mountain-club":[391,0],"bromont-montagne-d-experience":[86,0],"killington-resort":[198,0],"magic-mountain-ski-area":[225,0],"pleasant-mountain":[357,0],"sugarloaf":[436,0],"station-touristique-stoneham":[428,0],"owl-s-head":[307,0],"jiminy-peak-resort":[193,0],"gunstock-recreation-area":[165,0],"mont-ste-marie":[423,0],"okemo-mountain":[304,0],"whiteface-mountain-ski-center":[497,0],"jay-peak-resort":[192,0],"gore-mountain":[155,0],"le-massif":[211,0],"belleayre-mountain-ski-center":[38,0],"bromley-mountain-ski-resort-bromley-mountain":[85,0],"cannon-mountain":[100,0],"evasion-mont-blanc":[106,0],"ski-arlberg":[212,0],"skicircus-saalbach-hinterglemm-leogang-fieberbrunn":[534,0],"skiwelt-wilder-kaiser-brixental":[696,0],"tignes-val-d-isere":[483,0],"zermatt-breuil-cervinia":[517,0],"la-plagne":[206,0],"schladming-dachstein":[1860,0],"4-vallees-verbier-la-tzoumaz-nendaz-veysonnaz-thyon":[484,0],"serfaus-fiss-ladis":[695,0],"les-arcs":[1305,0],"arosa-lenzerheide":[629,0],"silvretta-arena-ischgl-samnaun":[677,0],"alpe-d-huez-grand-domaine":[592,0],"serre-chevalier":[603,0],"estacio-d-esqui-baqueira-beret":[1636,0],"laax":[632,0],"courchevel":[117,0],"meribel":[598,0],"val-thorens-orelle":[602,0],"megeve":[1085,0],"grandvalira":[1547,0],"foret-blanche-vars-risoul":[591,0],"alta-badia":[2593,0],"le-grand-domaine":[1791,0],"zillertal-arena":[579,0],"les-menuires":[1564,0],"val-gardena":[1610,0],"are":[2697,0],"cortina-d-ampezzo":[604,0],"les-deux-alpes":[593,0],"estacion-de-esqui-y-montana-de-sierra-nevada":[1655,0],"solden":[571,0],"formigal":[1642,0],"silvretta-montafon":[2612,0],"trysil":[1963,0],"val-d-allos-la-foux":[2021,0],"la-clusaz":[2440,0],"les-gets-morzine":[590,0],"obersaxen":[1114,0],"aletsch-arena":[1236,0],"salen":[1722,0],"val-cenis":[2784,0],"grindelwald-wengen":[615,0],"obertauern":[716,0],"adelboden-lenk":[606,0],"livigno":[1326,0],"perisher":[744,0],"kronplatz-plan-de-corones":[2290,0],"hochkonig":[531,0],"hochzillertal-hochfugen":[676,0],"champery-les-crosets-champoussin-morgins":[652,0],"la-thuile-ski":[1917,0],"crans-montana":[654,0],"ski-gastein-schlossalm-angertal-stubnerkogel":[705,0],"valmorel":[2760,0],"saint-lary":[1864,0],"monterosa-ski":[2452,0],"zinal-grimentz":[657,0],"devoluy":[1741,0],"ski-juwel-alpbachtal-wildschonau":[543,0],"wildkogel":[2068,0],"el-colorado":[754,0],"bad-kleinkirchheim":[518,0],"la-rosiere":[2212,0],"corviglia":[1107,0],"roccaraso-rivisondoli":[2009,0],"planai-hochwurzen":[349,0],"aramon-cerler":[1640,0],"obergurgl-hochgurgl":[564,0],"damuls":[2765,0],"auron":[2460,0],"montgenevre":[1685,0],"3-zinnen-dolomites":[1961,0],"villars-gryon-les-diablerets":[648,0],"klausberg-skiarena":[3397,0],"seiser-alm-mont-de-seuc-alpe-di-siusi":[1781,0],"schmittenhohe-zell-am-see":[516,0],"niseko-united":[3786,0],"flumserberg":[624,0],"les-contamines":[2800,0],"sestriere":[1603,0],"super-besse":[1960,0],"la-parva":[755,0],"cerro-catedral":[738,0],"sauze-d-oulx":[1606,0],"saint-luc-chandolin":[1255,0],"pila-ski":[2443,0],"villard-de-lans-correncon":[2311,0],"isola-2000":[586,0],"les-7-laux":[2335,0],"thredbo-resort":[746,0],"hochoetz-kuhtai":[1894,0],"les-orres":[2104,0],"domaine-skiable-valberg":[2699,0],"ski-civetta":[3077,0],"le-sauze-1400-le-super-sauze-1700":[1692,0],"ski-area-san-pellegrino-falcade":[1976,0],"masella":[1648,0],"katschberg-aineck":[2668,0],"gro-arltal-dorfgastein":[2541,0],"chamrousse":[2390,0],"meiringen-hasliberg":[612,0],"ax-3-domaines":[2269,0],"kals-matrei":[1713,0],"warth-schrocken":[1717,0],"orcieres-merlette":[2821,0],"la-molina":[1644,0],"nauders-bergkastel":[686,0],"stubaier-gletscher":[700,0],"bydalsfjallen":[3154,0],"saas-fee":[661,0],"praz-de-lys-sommand":[2739,0],"valle-nevado":[758,0],"mount-buller":[751,0],"folgaria":[2263,0],"kaprun-kitzsteinhorn-maiskogel":[529,0],"le-lioran":[2291,0],"skiarena-andermatt-sedrun":[616,0],"brandnertal-brand-burserberg":[581,0],"les-karellis":[1822,0],"arabba":[2385,0],"savognin":[638,0],"flachau":[528,0],"peyragudes":[1721,0],"san-martino-di-castrozza-passo-rolle":[1883,0],"borovets":[2648,0],"scuol-motta-naluns":[639,0],"courmayeur":[605,0],"engelberg-titlis":[617,0],"puy-saint-vincent":[2330,0],"folgarida-marilleva":[1852,0],"gudauri":[3060,0],"oppdal-skisenter":[2693,0],"pizol":[1136,0],"kvitfjell":[2554,0],"latemar-dolomites":[2270,0],"falls-creek":[747,0],"belvedere-col-rodella-passo-pordoi":[1992,0],"kreischberg":[2494,0],"belalp":[1260,0],"skiregion-dachstein-west":[2685,0],"hafjell":[2411,0],"pal-arinsal":[1549,0],"gstaad-saanen-rougemont":[2044,0],"area-sciistica-abetone":[2280,0],"wagrain":[721,0],"murren-schilthorn":[613,0],"artesina":[2196,0],"axamer-lizum-muttereralm":[544,0],"anzere":[651,0],"areches-beaufort":[2658,0],"sorenberg":[1265,0],"zauchensee-flachauwinkl":[722,0],"skigebiet-garmisch-classic":[2748,0],"aprica":[2455,0],"unterbach-eischoll":[1249,0],"cardrona-alpine-resort":[780,0],"gerlitzen-alpe":[2450,0],"l-alpe-du-grand-serre":[2652,0],"hemavan":[2198,0],"skigebiet-fellhorn-kanzelwand":[2602,0],"valfrejus":[1934,0],"font-romeu-pyrenees-2000":[2049,0],"stoten-i-salen":[2933,0],"skigebiet-diedamskopf":[1881,0],"mount-hotham":[752,0],"les-houches-saint-gervais":[595,0],"ski-geilo":[1853,0],"skiarea-valchiavenna-madesimo-campodolcino":[2448,0],"jahorina-olimpijski-centar":[1905,0],"boi-taull":[1638,0],"lindvallen":[3186,0],"astun":[1635,0],"kuhtai":[1313,0],"les-angles":[2586,0],"skigebiet-hinterstoder":[2105,0],"bardonecchia":[1605,0],"smucisca-mariborsko-pohorje":[2420,0],"hochzeiger":[678,0],"idre-fjall":[2591,0],"paganella":[2684,0],"whakapapa":[773,0],"turracher-hohe":[733,0],"st-johann-in-tirol":[536,0],"sansicario":[1923,0],"bansko":[1995,0],"melchsee-frutt":[1158,0],"candanchu":[1639,0],"sulden":[1745,0],"schnalstal":[2694,0],"cerro-castor":[1674,0],"branas":[1847,0],"hovden-alpinsenter":[2372,0],"bormio-ski":[2407,0],"piau-engaly":[2250,0],"rusutsu-resort-ski-area":[3788,0],"sonnenkopf":[736,0],"treble-cone-ski-area":[781,0],"speikboden":[3108,0],"freesports-arena-dachstein-krippenstein":[2034,0],"wildhaus":[626,0],"hakuba-happo-one":[3787,0],"chapelco-ski-resort":[740,0],"skigebiet-heuberg-arena-walmendingerhorn":[2217,0],"sinaia":[3352,0],"queyras-molines-saint-veran":[2571,0],"gourette":[3038,0],"superbagneres":[2043,0],"kappl":[679,0],"aussois":[1766,0],"hauser-kaibling":[2356,0],"bergbahnen-disentis":[631,0],"la-norma":[2549,0],"galtur":[674,0],"ski-area-alpe-lusia":[1377,0],"reiteralm":[731,0],"shuttleberg-flachauwinkl-kleinarl":[2128,0],"gro-eck-speiereck":[1993,0],"elm":[623,0],"berwang":[668,0],"guzet-neige":[2795,0],"golm":[2393,0],"romme-alpin":[3195,0],"gargellen":[1319,0],"valtournenche":[3121,0],"brunni-holzegg-rotenflue":[2930,0],"estacio-d-esqui-port-del-comte":[1651,0],"sainte-foy-tarentaise":[2623,0],"gitschberg-jochtal":[2597,0],"zoncolan":[2166,0],"tarvisio":[3111,0],"la-chapelle-d-abondance":[2051,0],"schoneben-belpiano":[3381,0],"lienzer-bergbahnen":[683,0],"klappen":[3180,0],"lofsdalen":[3188,0],"riesneralm-donnersbachwald":[2206,0],"las-lenas":[742,0],"chabanon":[2242,0],"hirmentaz-les-haberes":[1956,0],"tanndalen":[2610,0],"sudelfeld-bayrischzell":[2205,0],"santa-caterina":[2008,0],"les-mosses":[646,0],"balderschwang-hochschelpen-riedberger-horn":[2289,0],"porte-puymorens":[1877,0],"evolene":[655,0],"nevados-de-chillan":[757,0],"furano-ski-resort":[3785,0],"metabief-mont-d-or":[2172,0],"le-collet-d-allevard":[2568,0],"lachtal":[2673,0],"buffaure-ciampac":[3371,0],"pralognan-la-vanoise":[2067,0],"kasberg-grunau-almtal":[2035,0],"la-pierre-saint-martin":[3047,0],"luz-ardiden":[3042,0],"espace-cambre-d-aze":[2461,0],"cauterets-cirque-du-lys":[1972,0],"kiroro-resort":[3789,0],"montclar":[2665,0],"laterns-gapfohl":[2644,0],"pamporovo":[2088,0],"campo-felice":[1896,0],"goldeck":[2598,0],"la-bresse-hohneck":[1768,0],"sillian-hochpustertal":[2749,0],"crevacol":[3426,0],"hoch-ybrig":[618,0],"leukerbad":[658,0],"orelle":[3046,0],"skigebiet-almenwelt-lofer":[2667,0],"brauneck":[2495,0],"greolieres-les-neiges":[2014,0],"myrkdalen":[3148,0],"val-comelico-padola":[3078,0],"ancelle":[2342,0],"gerardmer":[2195,0],"coronet-peak":[774,0],"voss-resort-fjellheisar":[1933,0],"wurzeralm":[737,0],"lermoos-grubigstein":[2136,0],"fanningberg":[2544,0],"hindelang-oberjoch":[2285,0],"domaine-autrans-meaudre":[2350,0],"stuhleck-semmering":[2204,0],"bergbahnen-werfenweng":[715,0],"grusch-danusa":[1102,0],"innerkrems":[1902,0],"brixen-plose-plose-di-bressanone":[2801,0],"ramundberget":[3194,0],"kranjska-gora":[2585,0],"estacio-d-esqui-de-port-aine":[1650,0],"glenshee-ski-center":[2618,0],"feldberg":[2020,0],"cima-piazzi-san-colombano":[1811,0],"glacier-3000":[645,0],"gavarnie-gedre":[2479,0],"schlick-2000":[2046,0],"molltaler-gletscher":[726,0],"bodele":[1759,0],"airolo-pescium":[1261,0],"pinzolo":[2248,0],"ramsau-am-dachstein":[730,0],"saas-grund":[1748,0],"estacion-de-esqui-de-valdesqui":[1658,0],"bielmonte":[2359,0],"prato-nevoso":[2560,0],"loser-altaussee":[2659,0],"skiareal-spindleruv-mlyn-medvedin":[2540,0],"frabosa-soprana":[2213,0],"espot":[1641,0],"estacion-de-esqui-y-montana-alto-campoo":[1634,0],"crevoux":[2161,0],"carezza":[2102,0],"nevis-range":[1920,0],"fageralm":[2774,0],"bonneval-sur-arc":[2415,0],"albiez-montrond":[3017,0],"montecampione":[2778,0],"skiarea-san-domenico":[3427,0],"skiareal-klinovec":[2950,0],"tschiertschen":[1113,0],"poiana-brasov":[2154,0],"zieleniec":[3588,0],"uvdal-alpinpark":[2458,0],"hochkar":[1771,0],"buchensteinwand":[1928,0],"nax-mont-noble":[1241,0],"niederau":[3745,0],"turoa":[772,0],"szczyrk-mountain-resort":[3319,0],"schwemmalm":[3118,0],"panticosa":[1649,0],"diavolezza-lagalb":[635,0],"stoos":[1162,0],"thollon-les-memises":[2471,0],"vercorin":[1250,0],"station-du-col-de-rousset":[2327,0],"burchen-torbel":[1233,0],"levi":[2005,0],"h-gevarde":[3703,0],"area-sciistica-ussita-frontignano":[3117,0],"janske-lazne-cerna-hora":[2347,0],"hochwang":[1108,0],"ehrwalder-alm":[2063,0],"tschappina-heinzenberg":[1112,0],"aflenzer-burgeralm":[1780,0],"alpe-cermis":[3063,0],"piani-di-bobbio-valtorta-skiarea":[1688,0],"ovindoli":[2446,0],"rifflsee":[2913,0],"queyras-ceillac":[3023,0],"gaustablikk-skisenter":[1746,0],"passo-stelvio-stilfserjoch":[3359,0],"formigueres":[1831,0],"monte-pora":[1798,0],"todtnauberg":[3014,0],"bosco-gurin-grossalp":[1283,0],"venet":[2698,0],"grachen":[656,0],"ovronnaz":[1243,0],"tetnuldi":[3783,0],"malbun":[625,0],"hemsedal":[2041,0],"caviahue":[739,0],"pejo-3000":[2247,0],"sainte-anne-la-condamine":[2529,0],"bugnenets-savagnieres":[1214,0],"arolla":[1230,0],"bernex":[2609,0],"lurisia-monte-pigna":[2710,0],"krvavec":[2360,0],"argentera":[3067,0],"massif-des-brasses":[2394,0],"estacion-invernal-y-de-montana-valgrande-pajares":[1660,0],"bellwald":[1251,0],"grong-skisenter":[2729,0],"foppolo-carona":[1714,0],"spieljoch-fugen":[550,0],"skiarena-steibis":[2400,0],"meran-2000":[2628,0],"kope":[1964,0],"val-louron":[2282,0],"sarn-heinzenberg":[1110,0],"the-remarkables-ski-area":[465,0],"gletscher-skigebiet-zugspitze":[2904,0],"oc-bjelasnica-zoi-84":[1887,0],"les-monts-d-olmes":[1764,0],"skigebiet-spitzingsee-tegernsee":[2572,0],"vogel":[2173,0],"piancavallo":[1751,0],"vals":[1116,0],"sappada":[2733,0],"champorcher":[2010,0],"domaine-skiable-saint-leger-les-melezes":[2492,0],"vitosha":[2287,0],"tyin-filefjell":[2332,0],"la-covatilla":[2919,0],"ofterschwang-gunzesried":[1697,0],"bivio":[2376,0],"estacion-de-esqui-de-valdezcaray":[1659,0],"sportgastein":[2928,0],"skeikampen-alpinsenter":[2508,0],"lackenhof-otscher":[1755,0],"rosskopf":[2775,0],"willingen":[1730,0],"scopello-alpe-di-mera":[1941,0],"christlum":[2532,0],"braunwald":[622,0],"pelvoux-vallouise":[2200,0],"bjorli-skisenter":[2770,0],"roubion-les-buisses":[1968,0],"planneralm":[1710,0],"reinswald":[1728,0],"zuoz":[1118,0],"prabichl":[2031,0],"saint-francois-longchamp":[1845,0],"mount-hutt-ski-area":[764,0],"portillo":[756,0],"glungezer":[2306,0],"estacio-d-esqui-i-muntanya-vallter-2000":[1662,0],"seefeld-rosshutte":[2914,0],"queyras-arvieux":[2650,0],"la-colmiane":[3028,0],"les-marecottes":[1239,0],"filzmoos-neuberg":[527,0],"forni-di-sopra":[2714,0],"skigebiet-fontanella-faschina":[1772,0],"grebenzen":[2383,0],"chastreix-sancy":[1763,0],"eikedalen-skisenter":[2019,0],"torgnon":[3115,0],"jaun-gastlosen-bergbahnen":[1195,0],"vysoke-tatry-tatranska-lomnica":[2314,0],"klippitztorl":[725,0],"le-mourtis":[1690,0],"sogn-skisenter":[3141,0],"vigo-di-fassa-ciampedie":[1689,0],"porters-ski-area":[768,0],"gresse-en-vercors":[2096,0],"muntele-mic":[3347,0],"reallon":[1796,0],"narvikfjellet-ski-resort":[2481,0],"estacion-invernal-y-de-montana-san-isidro":[1654,0],"nara":[2464,0],"vassfjellet-skisenter":[2416,0],"pec-pod-snezkou":[2702,0],"glencoe-mountain-resort":[2108,0],"hochrindl":[2100,0],"dundret-gallivare":[3162,0],"garessio-2000":[2052,0],"la-pinilla":[1645,0],"rittner-horn-corno-del-renon":[2251,0],"ladurns":[3084,0],"vratna":[2403,0],"craigieburn-valley-ski-area":[761,0],"rogla":[2425,0],"radstadt-altenmarkt":[2309,0],"patscherkofel-ski":[689,0],"colere":[2655,0],"charmey":[1193,0],"skigebiet-nebelhorn":[2622,0],"monte-bondone":[2323,0],"kittelfjall":[3178,0],"maniva":[3618,0],"unterberg":[1871,0],"lac-blanc":[1726,0],"ankogel-mallnitz":[2243,0],"campitello-matese":[3069,0],"prali":[3100,0],"koralpe":[2189,0],"ascou":[2004,0],"borno":[2633,0],"axalp":[1172,0],"velka-raca":[2603,0],"schwarzsee":[1200,0],"corno-alle-scale":[3079,0],"skigebiet-ehrwalder-wettersteinbahnen":[2107,0],"crissolo-monviso-ski":[3080,0],"feuerkogel":[2689,0],"skigebiet-sollereck":[2993,0],"gro-er-arber":[2199,0],"monesi-di-triora":[2340,0],"sainte-croix-les-rasses":[1227,0],"alpe-del-nevegal":[2413,0],"chaillol":[3024,0],"skigebiet-oberwiesenthal":[2304,0],"dreilandereck-arnoldstein":[2259,0],"pescasseroli":[2045,0],"mont-serein":[1892,0],"saint-gree-di-viola":[2487,0],"pontechianale":[3416,0],"nuova-lizzola":[2711,0],"skigebiet-petzen":[2030,0],"champex-lac":[2931,0],"gurtis":[1793,0],"antagnod":[2277,0],"golzentipp-obertilliach":[2058,0],"domobianca":[2785,0],"la-robella":[1217,0],"cari":[1282,0],"bjorkliden":[3156,0],"lagorai":[3091,0],"sattel-hochstuckli":[1153,0],"skagah-gdi-skisenter":[3362,0],"chamois":[1951,0],"hornerbahn-bolsterlang":[1971,0],"czarna-gora":[3315,0],"herlikovice":[2320,0],"kongsberg":[2704,0],"edsasdalen":[3163,0],"fendels":[1718,0],"kasprowy-wierch":[2496,0],"golte":[2766,0],"harpefossen-skisenter":[2210,0],"ski-lysa":[3474,0],"gemeindealpe-mitterbach":[2231,0],"cos-szczyrk":[3580,0],"broken-river-ski-area":[760,0],"dwie-doliny-muszyna-wierchomla":[3308,0],"malino-brdo":[2474,0],"mount-cheeseman-ski-area":[763,0],"kubinska-hola":[3230,0],"donovaly":[3244,0],"skiareal-horni-domky-lysa-hora":[2445,0],"sauda-skisenter":[2119,0],"szrenica-ski-arena":[3320,0],"straja":[3355,0],"wendelstein":[2968,0],"dolni-morava-sport-relax-resort":[2962,0],"cerkno":[2701,0],"martinske-hole":[1738,0],"valdres-alpinsenter":[1699,0],"jaworzyna-krynicka":[3302,0],"sachticky":[3484,0],"skigebiet-gei-kopf":[1880,0],"mount-lyford-alpine-resort":[765,0],"goderdzi-mountain-resort":[3693,0],"hatsvali":[3782,0],"norefjell":[2543,0],"strbske-pleso":[1919,0],"stryn-vinterski":[2378,0],"ski-sunne":[3200,0],"mount-dobson-ski-field":[776,0],"muggenbrunn":[2651,0],"hallingskarvet":[2522,0],"manganui":[770,0],"stari-vrh":[1830,0],"bournak":[3500,0],"temple-basin":[769,0],"ramzova":[2957,0],"kampenwand":[2590,0],"sirdal":[2626,0],"ohau-snow-fields":[777,0],"hohenbogen":[2486,0],"tanvaldsky-spicak":[2963,0],"buron":[2637,0],"kouty":[2961,0],"skiareal-plesivec":[3578,0],"harrachov":[2435,0],"mala-upa":[2952,0],"buchenberg":[2613,0],"skigebiet-hornle-bad-kohlgrub":[1978,0],"azuga":[3332,0],"belchen":[2966,0],"mitterdorf":[2468,0]});
+// server:end
 
 // ---------------------------------------------------------------- helpers
 const $ = (s, r = document) => r.querySelector(s);
@@ -1194,17 +1207,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const m2ft = m => m == null ? null : m * 3.28084;
 const ft2m = f => f / 3.28084;
 const c2f = c => c == null ? null : c * 9 / 5 + 32;
+// server:start
 const round = (v, d = 2) => v == null || isNaN(v) ? null : Math.round(v * 10 ** d) / 10 ** d;
 const sum = a => a.reduce((s, v) => s + (v || 0), 0);
 const fmtIn = v => v == null ? '–' : (v < 0.05 ? '0' : v < 10 ? (Math.round(v * 10) / 10).toString().replace(/\.0$/, '') : Math.round(v).toString());
+// server:end
 const fmtFt = v => v == null ? '–' : Math.round(v).toLocaleString();
 const ago = t => { if (!t) return ''; const s = (Date.now() - new Date(t).getTime()) / 1000; if (isNaN(s)) return ''; if (s < 90) return 'just now'; if (s < 5400) return Math.round(s / 60) + ' min ago'; if (s < 172800) return Math.round(s / 3600) + ' h ago'; return Math.round(s / 86400) + ' days ago'; };
 const host = u => { try { return new URL(u).host; } catch { return u; } };
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16) + s.length.toString(16); }
 function dayKey(ms, tz) { return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms); }
 function hourOf(ms, tz) { return +new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(ms); }
+// server:start
 function dayLabel(key) { const d = new Date(key + 'T12:00:00'); return { dow: d.toLocaleDateString('en-US', { weekday: 'short' }), dom: d.getDate(), md: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }; }
 function fmtTime(t, tz) { if (!t) return ''; try { return new Date(t).toLocaleString('en-US', { timeZone: tz, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return String(t); } }
+// server:end
 const store = {
   get(k, d) { try { const v = localStorage.getItem('pl:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('pl:' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
@@ -1233,7 +1250,9 @@ async function snowApi(q, meta = {}) {
     if (r.status !== 429 || wait === 11000) throw new Error(`${r.status} from the NFOPD snow service`);
   }
 }
+// server:start
 const setFor = r => { const om = omFor(r); return om === OM ? 'na' : om === OM_EU ? 'eu' : om === OM_JP ? 'jp' : 'sh'; };
+// server:end
 function quality(slr) {
   if (slr == null) return null;
   // The conversion tops out at 10:1 (it is tuned to settled snow), so the scale is tighter than a textbook one.
@@ -1628,6 +1647,7 @@ async function getHourlyModel(r) {
 }
 function offsetStr(sec) { const s = sec < 0 ? '-' : '+', a = Math.abs(sec); return s + String(Math.floor(a / 3600)).padStart(2, '0') + ':' + String(Math.floor(a % 3600 / 60)).padStart(2, '0'); }
 
+// server:start
 // Weighted blend. With four or more models the single highest and lowest are left out of the
 // average (one runaway model can't drive it) but still set the range shown beside it.
 function blendOf(vals) {
@@ -1638,6 +1658,7 @@ function blendOf(vals) {
   for (const [id, v] of use) { const w = MODELS[id]?.w || 1; s += w * v; sw += w; }
   return { v: s / sw, lo: e[0][1], hi: e[e.length - 1][1], n: e.length };
 }
+// server:end
 // One row per day: past 7 + next 16, blended across models (and NWS for days it covers).
 function buildDays(models, grid, elev) {
   const m = models[elev], today = dayKey(Date.now(), models.tz), nws = elev === 'summit' || !grid ? nwsDaily(grid) : {};
@@ -1733,7 +1754,9 @@ async function snotelStations() {
     return j.filter(s => !s.endDate || s.endDate.startsWith('2100')).map(s => [s.stationTriplet, s.name, s.latitude, s.longitude, Math.round(s.elevation)]);
   });
 }
+// server:start
 function km(a1, o1, a2, o2) { const R = 6371, dA = (a2 - a1) * Math.PI / 180, dO = (o2 - o1) * Math.PI / 180; const x = Math.sin(dA / 2) ** 2 + Math.cos(a1 * Math.PI / 180) * Math.cos(a2 * Math.PI / 180) * Math.sin(dO / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+// server:end
 // near:pure-start
 // Nearest resorts to a point, closest first. Map-pin spots aren't resorts.
 function nearest(pt, list, n) {
@@ -1936,6 +1959,7 @@ async function getVerify(r) {
 }
 
 // ---------------------------------------------------------------- resort reports
+// server:start
 // The resort's own reader when there is one; otherwise its resort-submitted report via OnTheSnow, or SnoCountry when that's fresher.
 function reportFor(r) { return REPORTS[r.id] || aggReader(r.id); }
 function aggReader(id) {
@@ -1950,11 +1974,13 @@ function aggReader(id) {
     return pick.v;
   } };
 }
+// server:end
 async function getReport(r) {
   const a = reportFor(r);
   if (!a) return null;
   return memo('report:' + r.id, 20 * MIN, () => readReport(a));
 }
+// server:start
 // One fresh read of a resort's report, with no caching (checkReports needs to see failures, not old copies).
 async function readReport(a) {
   const out = { source: a.page || a.url };
@@ -1970,6 +1996,7 @@ const P = {
   re(text, re, g = 1) { const m = text.match(re); return m ? m[g] : null; },
   get(o, path) { return path.split('.').reduce((a, k) => a == null ? a : a[k], o); },
 };
+// server:end
 
 // ---------------------------------------------------------------- forecast history (desktop app)
 async function logForecast(r, days) {
@@ -2204,7 +2231,7 @@ async function askPrecise() {
 }
 const nearList = n => Near.loc ? nearest(Near.loc, RESORTS, n) : [];
 const nearDist = d => distLabel(d, useMiles(Near.loc?.country, navigator.language));
-function toggleFav(id) { state.favs = isFav(id) ? state.favs.filter(x => x !== id) : [...state.favs, id]; store.set('favs', state.favs); renderSide(); updateBadge(); }
+function toggleFav(id) { state.favs = isFav(id) ? state.favs.filter(x => x !== id) : [...state.favs, id]; store.set('favs', state.favs); renderSide(); updateBadge(); Alerts.favsChanged(); }
 function starBtn(r) { const on = isFav(r.id); return `<button type="button" class="star" data-star="${r.id}" aria-pressed="${on}" aria-label="Favorite ${esc(r.name)}" title="${on ? 'Remove from favorites' : 'Add to favorites'}">${on ? ICON.starOn : ICON.star}</button>`; }
 // A revised forecast never vanishes: the figure first seen yesterday stays visible, struck, beside today's.
 function seenWas(key, v) {
@@ -2376,7 +2403,7 @@ function renderHome(main) {
         <p class="hero-sub">Where it's snowing across North America and the world's big mountains, from NOAA, the models and the resorts themselves. Pick a resort for its full forecast, odds, snow report and cams.</p>
       </div>
     </header>
-    <section class="favs" aria-labelledby="favs-h"><h2 class="home-h" id="favs-h">Favorites</h2><div class="favstrip" id="favstrip"></div><div id="near-note" aria-live="polite"></div></section>
+    <section class="favs" aria-labelledby="favs-h"><h2 class="home-h" id="favs-h">Favorites</h2><div class="favstrip" id="favstrip"></div><div id="near-note" aria-live="polite"></div><div class="alerts" id="alerts" aria-live="polite"></div></section>
     <section class="sec" id="home-daily">
       <div class="sec-head"><h2>NFOPD Daily</h2><span class="src">AI-written from forecaster discussions and the models · updates a few times a day</span></div>
       <div class="daily-pick" role="group" aria-label="Region">${dailyChips()}</div>
@@ -2497,7 +2524,7 @@ function drawFavStrip() {
   // No favorites: show the closest resorts instead (approximate location needs no prompt).
   const near = mine.length ? [] : nearList(3), favs = mine.length ? mine : near.map(x => x.r), dist = Object.fromEntries(near.map(x => [x.r.id, x.km]));
   $('#favs-h').textContent = mine.length || !Near.loc ? 'Favorites' : 'Closest to you';
-  drawNearNote(mine.length > 0);
+  drawNearNote(mine.length > 0); Alerts.draw();
   if (!mine.length && !Near.loc) whereAmI();
   const need = [...new Set(favs.filter(r => !f[r.id] && !r.spot).map(r => r.region))]; if (need.length && Net.mode !== 'starting') loadRegions(need);
   const bars = (arr, top) => `<span class="fav-bars" aria-hidden="true">${arr.map(v => `<i style="--h:${Math.round(Math.min(1, (v || 0) / top) * 100)}%"></i>`).join('')}</span>`;
@@ -3302,6 +3329,87 @@ function banner(html) { const b = $('#banner'); b.innerHTML = html; b.hidden = !
     else banner('<p>To install NFOPD on iPhone or iPad, tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>');
   };
 })();
+// Powder alerts: a morning push notification when a favorite has new snow or expects it (api/push.js, api/alerts.js).
+// The website only. The signup is this browser's push address, its favorites, the threshold and its time zone.
+const Alerts = {
+  key: null, busy: false, err: '', timer: 0,
+  ios: /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+  able: 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
+  get on() { return store.get('alerts', false) === true; },
+  get min() { return store.get('alertMin', 6); },
+  async start() {
+    if (!document.querySelector('link[rel="manifest"]') || (!this.able && !this.ios)) return;
+    try { this.key = (await (await fetchT('/api/push', 8000)).json()).key; } catch { return; } // no alerts on this server
+    if (!this.key) return;
+    if (this.on && this.able) {
+      if (Notification.permission !== 'granted') this.forget();
+      else this.save().catch(() => {}); // the favorites, time zone or push address may have changed since the last visit
+    }
+    this.draw();
+  },
+  forget() { store.set('alerts', false); store.set('alertSaved', null); },
+  // This browser's push address, making one if needed.
+  async address() {
+    const reg = await navigator.serviceWorker.ready, opts = { userVisibleOnly: true, applicationServerKey: this.key };
+    try { return await reg.pushManager.subscribe(opts); } catch (e) {
+      const old = await reg.pushManager.getSubscription(); if (!old) throw e;
+      await old.unsubscribe(); return reg.pushManager.subscribe(opts); // made with a key the server no longer uses
+    }
+  },
+  // Sends the signup when anything in it changed, and once a week regardless.
+  async save() {
+    const sub = (await this.address()).toJSON(), body = JSON.stringify({ sub: { endpoint: sub.endpoint, keys: sub.keys }, favs: state.favs, min: this.min, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+    const was = store.get('alertSaved', null), sig = hash(body);
+    if (was?.sig === sig && Date.now() - was.t < 7 * DAY) return;
+    const r = await fetchT('/api/push', 20000, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+    if (!r.ok) throw new Error(`${r.status} from the alert service`);
+    store.set('alertSaved', { sig, t: Date.now() });
+  },
+  async act(fn, fail) {
+    this.busy = true; this.err = ''; this.draw();
+    try { await fn(); } catch { this.err = fail; }
+    this.busy = false; this.draw();
+  },
+  turnOn() {
+    const asked = Notification.requestPermission(); // first, while the tap still counts as one (Safari)
+    return this.act(async () => {
+      if (await asked !== 'granted') return;
+      await this.save(); store.set('alerts', true);
+    }, "Couldn't turn alerts on. Check your connection and try again.");
+  },
+  turnOff() {
+    return this.act(async () => {
+      const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+      this.forget();
+      if (!sub) return;
+      const { endpoint } = sub; await sub.unsubscribe(); // from here nothing can arrive, even if the next line fails
+      await fetchT('/api/push', 8000, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) }).catch(() => {});
+    }, "Couldn't turn alerts off. Try again.");
+  },
+  setMin(v) {
+    store.set('alertMin', v);
+    if (this.on) this.act(() => this.save(), "Couldn't save that. It will be sent the next time you open NFOPD.");
+  },
+  favsChanged() {
+    this.draw();
+    if (!this.on || !this.key) return;
+    clearTimeout(this.timer); this.timer = setTimeout(() => this.save().catch(() => {}), 600); // starring several sends once; a missed one goes on the next visit
+  },
+  draw() {
+    const el = $('#alerts'); if (!el || !this.key) return;
+    const err = this.err ? `<p class="err">${esc(this.err)}</p>` : '', off = this.busy ? ' disabled' : '';
+    const pick = `<select class="plain" id="alert-min" aria-label="Alert me at"${off}>${[3, 6, 9, 12].map(v => `<option value="${v}"${v === this.min ? ' selected' : ''}>${v}" or more</option>`).join('')}</select>`;
+    let h;
+    if (!this.able) h = '<p><b>Powder alerts:</b> on iPhone and iPad, add NFOPD to your Home Screen first (tap Share, then Add to Home Screen). Open it there, star your resorts and turn alerts on.</p>';
+    else if (Notification.permission === 'denied') h = '<p><b>Powder alerts</b> are blocked. Allow notifications for NFOPD in your browser or phone settings, then reload.</p>';
+    else if (this.on) h = `<label><b>Powder alerts are on</b> for ${pick}</label><button type="button" class="linkbtn" data-alerts="off"${off}>Turn off</button>${state.favs.length ? '' : '<p>Star a resort to be alerted about it.</p>'}${err}`;
+    else if (!state.favs.length) h = '<p><b>Powder alerts:</b> star a resort to get a morning notification when it has fresh snow.</p>';
+    else h = `<button type="button" class="btn" data-alerts="on"${off}>${this.busy ? 'Turning on…' : 'Turn on powder alerts'}</button><label>for ${pick}</label><p>A morning notification when a favorite reports that much new snow, or expects it in the next 24 hours.</p>${err}`;
+    if (el.innerHTML !== h) el.innerHTML = h;
+  },
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-alerts]'); if (b) b.dataset.alerts === 'on' ? Alerts.turnOn() : Alerts.turnOff(); });
+document.addEventListener('change', e => { if (e.target.id === 'alert-min') Alerts.setMin(+e.target.value); });
 // Text size: normal, larger, largest. Remembered on this device.
 const TEXT_SIZES = [[1, 'Normal'], [1.15, 'Larger'], [1.3, 'Largest']];
 let textSize = Math.min(TEXT_SIZES.length - 1, Math.max(0, store.get('textSize', 0) | 0));
@@ -3366,7 +3474,7 @@ async function boot() {
   }
   // 2. Served with its proxy: serve.py on this computer, or the Vercel deployment.
   if (/^https?:$/.test(location.protocol)) {
-    try { const r = await fetchT('/proxy/health', 2500); if (r.ok && (await r.text()).trim() === 'ok') { Net.mode = 'proxy'; setStatus('live', /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'Live · local server' : 'Live'); route(); return; } } catch { /* no proxy here */ }
+    try { const r = await fetchT('/proxy/health', 2500); if (r.ok && (await r.text()).trim() === 'ok') { Net.mode = 'proxy'; setStatus('live', /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'Live · local server' : 'Live'); route(); Alerts.start(); return; } } catch { /* no proxy here */ }
   }
   // 3. Any other browser: NOAA and model APIs allow cross-origin reads.
   try { const r = await fetchT('https://api.weather.gov/points/44.6710,-116.1230', 4000); if (r.ok) { Net.mode = 'browser'; setStatus('live', 'Live · browser'); banner('<p>Live forecasts on. Resort reports and some cams need the desktop app or the local server, because resort sites block cross-site reads.</p>'); route(); return; } } catch { /* blocked */ }
