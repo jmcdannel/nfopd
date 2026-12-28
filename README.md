@@ -66,10 +66,10 @@ Forecasts for North American resorts are read at an upper-mountain point for eac
 | Tamarack | Resort snow report page, with groomed runs | 5 YouTube live cams |
 | Brundage | Brundage app-data JSON | 6 stills, 4 live streams |
 | Bogus Basin | Conditions page | 9 (PrismCam, YouTube, parking cams) |
-| Sun Valley | Mountain report page | 7 stills (Prism, HDRelay) |
+| Sun Valley | Mountain report page, with groomed runs | 7 stills (Prism, HDRelay) |
 | Schweitzer | MTNPowder feed | Roundshot panorama, 6 YouTube cams |
 | Silver Mountain | Snow report page | 4 stills |
-| Lookout Pass | PowderWatch JSON | 3 live cams |
+| Lookout Pass | PowderWatch JSON, with groomed runs | 3 live cams |
 | Lost Trail | Snow report page | Chair 1 cam, which streams only while open |
 | Grand Targhee | Mountain report page | 6 (stills and YouTube) |
 | Pomerelle | Conditions page | None published |
