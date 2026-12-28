@@ -42,3 +42,19 @@ self.addEventListener('fetch', e => {
     return hit || net;
   }));
 });
+
+// Powder alerts, sent by api/_push.js as { title, body, url, tag }.
+self.addEventListener('push', e => {
+  let m = {}; try { m = e.data.json(); } catch { /* still show something: browsers require a notification for every push */ }
+  e.waitUntil(self.registration.showNotification(m.title || 'NFOPD', { body: m.body || 'New snow at one of your favorites.', tag: m.tag, icon: '/icons/icon-192.png', data: { url: m.url || '/' } }));
+});
+// A tap opens the resort, in the window that's already open when there is one.
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || '/', self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(async ws => {
+    const w = ws[0]; if (!w) return self.clients.openWindow(url);
+    await w.focus().catch(() => {});
+    return w.navigate(url).catch(() => self.clients.openWindow(url));
+  }));
+});

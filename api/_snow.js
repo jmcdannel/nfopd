@@ -85,6 +85,29 @@ async function computeModels({ lat, lon, elev, set = 'na', past = 7, days = 16 }
   });
 }
 
+// Each model's snow over the last and next 24 hours, by the clock, for the powder alerts (api/alerts.js).
+// Returns one { past: { gfs: in., ... }, next: { ... } } per point. A model counts only when at least 20 of the 24 hours have data.
+async function computeNow({ lat, lon, elev, set = 'na' }, now = Date.now()) {
+  const models = SETS[set];
+  const raw = await getJson('https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({
+    latitude: lat.join(','), longitude: lon.join(','), elevation: elev.join(','), hourly: 'precipitation,temperature_2m,wet_bulb_temperature_2m',
+    models: models.map(m => m[0]).join(','), past_days: '2', forecast_days: '3', timezone: 'GMT', temperature_unit: 'fahrenheit', precipitation_unit: 'inch',
+  }));
+  return (Array.isArray(raw) ? raw : [raw]).map(loc => {
+    const h = loc.hourly, at = h.time.map(t => Date.parse(t + ':00Z')), out = { past: {}, next: {} };
+    for (const [key, id] of models) {
+      const P = h['precipitation_' + key], T = h['temperature_2m_' + key], W = h['wet_bulb_temperature_2m_' + key];
+      if (!P || !T) continue;
+      for (const [k, from] of [['past', now - 864e5], ['next', now]]) {
+        let s = 0, n = 0;
+        at.forEach((t, i) => { if (t > from && t <= from + 864e5 && P[i] != null && T[i] != null) { n++; s += snowHour(P[i], T[i], W ? W[i] : null); } });
+        if (n >= 20) out[k][id] = r2(s);
+      }
+    }
+    return out;
+  });
+}
+
 // Daily snow for every ensemble member (31 GEFS + 51 ECMWF) at one point, for odds and confidence.
 async function computeEnsemble({ lat, lon, elev }) {
   const base = 'https://ensemble-api.open-meteo.com/v1/ensemble?' + new URLSearchParams({
@@ -103,4 +126,4 @@ async function computeEnsemble({ lat, lon, elev }) {
   return { dates, used, members };
 }
 
-module.exports = { computeModels, computeEnsemble, snowHour, snowRatio, snowFraction, kuchera, SETS };
+module.exports = { computeModels, computeNow, computeEnsemble, snowHour, snowRatio, snowFraction, kuchera, SETS };

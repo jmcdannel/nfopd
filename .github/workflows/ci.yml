@@ -11,11 +11,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci
       - name: Tests (node --test)
         run: node --test
-      - name: index.html matches build.py (never edit it by hand)
+      - name: index.html and api/_resorts.js match build.py (never edit them by hand)
         run: |
           python3 build.py
-          git diff --exit-code -- index.html || { echo "::error::index.html is out of date. Run python3 build.py and commit it."; exit 1; }
+          git diff --exit-code -- index.html api/_resorts.js || { echo "::error::index.html or api/_resorts.js is out of date. Run python3 build.py and commit both."; exit 1; }
       - name: API functions load
         run: for f in api/*.js; do node --check "$f"; done
