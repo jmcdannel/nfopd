@@ -24,5 +24,21 @@
       ]
     }
   ],
-  "cleanUrls": true
+  "cleanUrls": true,
+  "functions": {
+    "api/alerts.js": {
+      "maxDuration": 300,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "powder-alerts": {
+      "schedule": "0,30 * * * *",
+      "function": "api/alerts"
+    }
+  }
 }
