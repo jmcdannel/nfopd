@@ -115,6 +115,7 @@ const omFor = r => r?.om ? r.om : !r || r.country === 'US' || r.country === 'CA'
 // Resort snow reports and webcams: read from each resort's own website.
 // Each report adapter fetches the resort's page or feed and returns
 // { new24, new48, new7d, overnight, base, summit, season, liftsOpen, liftsTotal, runsOpen, runsTotal, status, conditions, updated, comment }.
+// Readers that know which runs were groomed also return groomed: [{ name, level, open }] (empty = none groomed) and groomedAt.
 const strip = h => h == null ? null : String(h).replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&Prime;/g, '″').replace(/&rsquo;/g, '’').replace(/&lsquo;/g, '‘').replace(/&ldquo;/g, '“').replace(/&rdquo;/g, '”').replace(/&ndash;/g, '–').replace(/&mdash;/g, '—').replace(/&hellip;/g, '…').replace(/&deg;/g, '°').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, n) => +n > 31 && +n < 0x110000 ? String.fromCodePoint(+n) : m).replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
 const yt = id => `https://i.ytimg.com/vi/${id}/maxresdefault_live.jpg`;
 const ytw = id => `https://www.youtube.com/watch?v=${id}`;
@@ -129,6 +130,24 @@ function ytId(url) {
   return null;
 }
 // yt:pure-end
+// groom:pure-start
+// The runs marked "Groomed" in a resort's trail table, given its header cells and rows as text.
+// Null when the table has no trail or condition column, so a page redesign never reads as "nothing groomed".
+function groomedRuns(head, rows) {
+  const at = re => head.findIndex(h => re.test(h.trim())), name = at(/^(trail|run)s?( name)?$/i), cond = at(/^(condition|grooming)s?$/i);
+  if (name < 0 || cond < 0 || !rows.length) return null;
+  const level = at(/^difficulty$/i), status = at(/^status$/i);
+  return rows.filter(c => c[name] && /\bgroomed\b/i.test(c[cond] || '') && !/\b(?:un|not |non-?)groomed\b/i.test(c[cond]))
+    .map(c => ({ name: c[name], level: c[level] || null, open: status < 0 || !c[status] ? null : !/clos/i.test(c[status]) }));
+}
+// Groups groomed runs by difficulty, easiest first: [['Beginner', [run, …]], …].
+function groomedByLevel(runs) {
+  const rank = l => { const i = [/begin|green|easiest/i, /intermediate|blue/i, /advanced|black/i, /expert|double/i].findLastIndex(re => re.test(l)); return i < 0 ? 9 : i; };
+  const by = new Map();
+  for (const g of runs) { const l = g.level || 'Other runs'; if (!by.has(l)) by.set(l, []); by.get(l).push(g); }
+  return [...by].sort((a, b) => rank(a[0]) - rank(b[0]));
+}
+// groom:pure-end
 // MTNPowder: the feed behind many Alterra and independent resort report pages. The public token comes
 // from the resort's own feed config each time, so nothing secret lives here.
 function mtnPowder(slug, page) {
@@ -242,11 +261,21 @@ const REPORTS = {
         const stat = Object.fromEntries([...doc.querySelectorAll('.sr-stat')].map(li => [li.querySelector('.sr-stat__label')?.textContent.trim().toLowerCase(), P.num(li.querySelector('.sr-stat__value')?.textContent)]));
         const block = [...doc.querySelectorAll('.sr-report__block')].find(b => /chair lifts/i.test(b.querySelector('.sr-report__subtitle')?.textContent || ''));
         const rows = block ? [...block.querySelectorAll('tbody tr')] : [], liftsOpen = stat['lifts open'] ?? rows.filter(tr => /open/i.test(tr.querySelector('td')?.textContent || '') && !/clos/i.test(tr.querySelector('td')?.textContent || '')).length;
+        // Trails table: Trail, Difficulty, Condition ("Groomed" or blank), Status. Cells can be icons, so their labels count as text.
+        const cell = el => [el.textContent, ...[...el.querySelectorAll('img[alt], [aria-label], [title]')].map(i => i.getAttribute('alt') || i.getAttribute('aria-label') || i.getAttribute('title'))].join(' ').replace(/\s+/g, ' ').trim();
+        let groomed = null, groomedAt = null;
+        for (const t of doc.querySelectorAll('table')) {
+          const got = groomedRuns([...t.querySelectorAll('thead th, thead td')].map(h => h.textContent), [...t.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(cell)));
+          if (!got) continue;
+          groomed = [...(groomed || []), ...got];
+          const d = (t.closest('.sr-report__block')?.textContent || '').match(/Last update:\s*(\d{4})\/(\d\d)\/(\d\d) (\d\d:\d\d)/i);
+          if (d) groomedAt ??= fmtTime(`${d[1]}-${d[2]}-${d[3]}T${d[4]}`);
+        }
         const note = [...doc.querySelectorAll('.sr-patrol__message p')].map(x => x.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
         return { new24: stat['24 hrs summit'] ?? null, new48: stat['48 hrs summit'] ?? null, base: stat['mid base depth'] ?? null, summit: stat['summit base depth'] ?? null,
           season: P.num(doc.querySelector('.sr-summary__total-value')?.textContent), liftsOpen, liftsTotal: rows.length || null, runsOpen: stat['runs open'] ?? null, runsTotal: null,
           status: liftsOpen ? 'Open' : 'Closed', updated: (doc.querySelector('.sr-summary__updated')?.textContent || '').replace(/^\s*Last update:\s*/i, '').trim() || null,
-          conditions: stat['last storm total summit'] != null ? `Last storm ${stat['last storm total summit']}" at the summit` : null, comment: note.join('\n\n') || null };
+          conditions: stat['last storm total summit'] != null ? `Last storm ${stat['last storm total summit']}" at the summit` : null, comment: note.join('\n\n') || null, groomed, groomedAt };
       }
       const v = label => P.num(P.re(text, new RegExp('(\\d+(?:\\.\\d+)?)\\s*["″]\\s*' + label, 'i')));
       const lifts = [...doc.querySelectorAll('.mWPSList.type_lift .liftItem')], trails = [...doc.querySelectorAll('.trailItem')];

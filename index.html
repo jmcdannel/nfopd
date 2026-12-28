@@ -419,6 +419,10 @@ dialog.viewer .vact a { color: #cfe3ff; }
 .wins .kv { gap: 4px; padding-right: 14px; }
 .meter { display: block; height: 4px; border-radius: 2px; background: var(--rule-2); overflow: hidden; margin-top: 4px; max-width: 160px; }
 .meter i { display: block; height: 100%; width: var(--v); background: var(--c); }
+.groomed-head { margin: 18px 0 10px; }
+.groomed { display: grid; gap: 10px; max-width: 70ch; margin: 0; }
+.groomed dt { font: 600 13px/1.2 var(--f-sign); letter-spacing: .1em; text-transform: uppercase; color: var(--lamp); }
+.groomed dd { margin: 2px 0 0; }
 .comment { white-space: pre-line; max-width: 70ch; margin: 0; }
 .afd { font-size: 15px; line-height: 1.6; max-width: 72ch; }
 .daily { display: grid; gap: 14px; max-width: 76ch; }
@@ -659,6 +663,7 @@ const omFor = r => r?.om ? r.om : !r || r.country === 'US' || r.country === 'CA'
 // Resort snow reports and webcams: read from each resort's own website.
 // Each report adapter fetches the resort's page or feed and returns
 // { new24, new48, new7d, overnight, base, summit, season, liftsOpen, liftsTotal, runsOpen, runsTotal, status, conditions, updated, comment }.
+// Readers that know which runs were groomed also return groomed: [{ name, level, open }] (empty = none groomed) and groomedAt.
 const strip = h => h == null ? null : String(h).replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&Prime;/g, '″').replace(/&rsquo;/g, '’').replace(/&lsquo;/g, '‘').replace(/&ldquo;/g, '“').replace(/&rdquo;/g, '”').replace(/&ndash;/g, '–').replace(/&mdash;/g, '—').replace(/&hellip;/g, '…').replace(/&deg;/g, '°').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, n) => +n > 31 && +n < 0x110000 ? String.fromCodePoint(+n) : m).replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
 const yt = id => `https://i.ytimg.com/vi/${id}/maxresdefault_live.jpg`;
 const ytw = id => `https://www.youtube.com/watch?v=${id}`;
@@ -673,6 +678,24 @@ function ytId(url) {
   return null;
 }
 // yt:pure-end
+// groom:pure-start
+// The runs marked "Groomed" in a resort's trail table, given its header cells and rows as text.
+// Null when the table has no trail or condition column, so a page redesign never reads as "nothing groomed".
+function groomedRuns(head, rows) {
+  const at = re => head.findIndex(h => re.test(h.trim())), name = at(/^(trail|run)s?( name)?$/i), cond = at(/^(condition|grooming)s?$/i);
+  if (name < 0 || cond < 0 || !rows.length) return null;
+  const level = at(/^difficulty$/i), status = at(/^status$/i);
+  return rows.filter(c => c[name] && /\bgroomed\b/i.test(c[cond] || '') && !/\b(?:un|not |non-?)groomed\b/i.test(c[cond]))
+    .map(c => ({ name: c[name], level: c[level] || null, open: status < 0 || !c[status] ? null : !/clos/i.test(c[status]) }));
+}
+// Groups groomed runs by difficulty, easiest first: [['Beginner', [run, …]], …].
+function groomedByLevel(runs) {
+  const rank = l => { const i = [/begin|green|easiest/i, /intermediate|blue/i, /advanced|black/i, /expert|double/i].findLastIndex(re => re.test(l)); return i < 0 ? 9 : i; };
+  const by = new Map();
+  for (const g of runs) { const l = g.level || 'Other runs'; if (!by.has(l)) by.set(l, []); by.get(l).push(g); }
+  return [...by].sort((a, b) => rank(a[0]) - rank(b[0]));
+}
+// groom:pure-end
 // MTNPowder: the feed behind many Alterra and independent resort report pages. The public token comes
 // from the resort's own feed config each time, so nothing secret lives here.
 function mtnPowder(slug, page) {
@@ -786,11 +809,21 @@ const REPORTS = {
         const stat = Object.fromEntries([...doc.querySelectorAll('.sr-stat')].map(li => [li.querySelector('.sr-stat__label')?.textContent.trim().toLowerCase(), P.num(li.querySelector('.sr-stat__value')?.textContent)]));
         const block = [...doc.querySelectorAll('.sr-report__block')].find(b => /chair lifts/i.test(b.querySelector('.sr-report__subtitle')?.textContent || ''));
         const rows = block ? [...block.querySelectorAll('tbody tr')] : [], liftsOpen = stat['lifts open'] ?? rows.filter(tr => /open/i.test(tr.querySelector('td')?.textContent || '') && !/clos/i.test(tr.querySelector('td')?.textContent || '')).length;
+        // Trails table: Trail, Difficulty, Condition ("Groomed" or blank), Status. Cells can be icons, so their labels count as text.
+        const cell = el => [el.textContent, ...[...el.querySelectorAll('img[alt], [aria-label], [title]')].map(i => i.getAttribute('alt') || i.getAttribute('aria-label') || i.getAttribute('title'))].join(' ').replace(/\s+/g, ' ').trim();
+        let groomed = null, groomedAt = null;
+        for (const t of doc.querySelectorAll('table')) {
+          const got = groomedRuns([...t.querySelectorAll('thead th, thead td')].map(h => h.textContent), [...t.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(cell)));
+          if (!got) continue;
+          groomed = [...(groomed || []), ...got];
+          const d = (t.closest('.sr-report__block')?.textContent || '').match(/Last update:\s*(\d{4})\/(\d\d)\/(\d\d) (\d\d:\d\d)/i);
+          if (d) groomedAt ??= fmtTime(`${d[1]}-${d[2]}-${d[3]}T${d[4]}`);
+        }
         const note = [...doc.querySelectorAll('.sr-patrol__message p')].map(x => x.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
         return { new24: stat['24 hrs summit'] ?? null, new48: stat['48 hrs summit'] ?? null, base: stat['mid base depth'] ?? null, summit: stat['summit base depth'] ?? null,
           season: P.num(doc.querySelector('.sr-summary__total-value')?.textContent), liftsOpen, liftsTotal: rows.length || null, runsOpen: stat['runs open'] ?? null, runsTotal: null,
           status: liftsOpen ? 'Open' : 'Closed', updated: (doc.querySelector('.sr-summary__updated')?.textContent || '').replace(/^\s*Last update:\s*/i, '').trim() || null,
-          conditions: stat['last storm total summit'] != null ? `Last storm ${stat['last storm total summit']}" at the summit` : null, comment: note.join('\n\n') || null };
+          conditions: stat['last storm total summit'] != null ? `Last storm ${stat['last storm total summit']}" at the summit` : null, comment: note.join('\n\n') || null, groomed, groomedAt };
       }
       const v = label => P.num(P.re(text, new RegExp('(\\d+(?:\\.\\d+)?)\\s*["″]\\s*' + label, 'i')));
       const lifts = [...doc.querySelectorAll('.mWPSList.type_lift .liftItem')], trails = [...doc.querySelectorAll('.trailItem')];
@@ -1310,7 +1343,7 @@ const MEM = new Map();
 const INFLIGHT = new Map();
 // Data this device fetched is also kept in IndexedDB: reused while fresh, and shown (marked stale) when a source is down.
 // Bump CACHE_V whenever a cached data shape changes, so devices drop entries saved by older code.
-const CACHE_V = 'b35e4d536:';
+const CACHE_V = 'b5250d321:';
 const Disk = {
   db: null,
   open() {
@@ -2916,6 +2949,11 @@ async function tabEccc(el, r) {
     <p class="mute small" style="margin:0">${e.model ? `A model forecast for the summit, not an official one: ${esc(COUNTRY_NAME[r.country] || r.country)}'s weather service isn't connected yet.` : `Forecast for ${esc(e.city)}, ${e.km} km from the resort and lower in the valley, so mountain temperatures run colder.`} ${httpsUrl(e.url) ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Open on ${e.model ? 'meteoblue' : 'weather.gc.ca'} ${ICON.out}</a>` : ''}</p>`);
   fill('n-detail', `<div class="detailed">${e.periods.filter(p => p.detail).map(p => `<div><b>${esc(p.name)}</b><span>${esc(p.detail)}</span></div>`).join('')}</div>`);
 }
+function groomedHtml(x) {
+  if (!Array.isArray(x.groomed)) return '';
+  const n = x.groomed.length, when = x.groomedAt ? ` <span class="mute small">Trail list updated ${esc(x.groomedAt)}</span>` : '';
+  return `<h3 class="groomed-head">Groomed runs${n ? ` (${n})` : ''}${when}</h3>${n ? `<dl class="groomed">${groomedByLevel(x.groomed).map(([level, runs]) => `<div><dt>${esc(level)}</dt><dd>${runs.map(g => esc(g.name) + (g.open === false ? ' <span class="mute">(closed)</span>' : '')).join(', ')}</dd></div>`).join('')}</dl>` : '<p class="mute" style="margin:0">The resort lists no groomed runs right now.</p>'}`;
+}
 async function tabReport(el, r) {
   const a = reportFor(r);
   el.innerHTML = `${slot('r-report', a?.agg ? 'Resort-submitted report' : 'From the resort', a ? `From <a href="${esc(httpsUrl(a.page) || r.site)}" target="_blank" rel="noopener">${esc(host(a.page || r.site))} ${ICON.out}</a>` : '')}
@@ -2933,6 +2971,7 @@ async function tabReport(el, r) {
       fill('r-report', `<div class="controls">${x.status ? `<span class="pill ${open ? 'good' : 'mute'}">${esc(x.status)}</span>` : ''}${x.updated ? `<span class="mute small">Updated ${esc(x.updated)}</span>` : ''}${x.via ? `<span class="mute small">via ${esc(x.via)}</span>` : ''}</div>
         <div class="report-grid">${kv('Overnight', x.overnight)}${kv('24 hours', x.new24)}${kv('48 hours', x.new48)}${kv('7 days', x.new7d)}${kv('Base depth', x.base)}${kv('Summit depth', x.summit)}${kv('Season total', x.season)}
         ${x.liftsOpen != null ? kv('Lifts open', `${x.liftsOpen}${x.liftsTotal ? ' / ' + x.liftsTotal : ''}`) : ''}${x.runsOpen != null ? kv('Runs open', `${x.runsOpen}${x.runsTotal ? ' / ' + x.runsTotal : ''}`) : ''}${kv('Surface', x.conditions)}</div>
+        ${groomedHtml(x)}
         ${x.comment ? `<h3>From the mountain</h3><p class="comment">${esc(x.comment.replace(/[ \t]{2,}/g, ' '))}</p>` : ''}<p class="bs-tease" id="r-bs-tease" hidden></p>`);
     }
   }

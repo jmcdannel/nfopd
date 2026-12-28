@@ -76,7 +76,7 @@ Visitors turn alerts on under their favorites on the home page. There are no acc
 
 | Resort | Snow report | Webcams |
 | --- | --- | --- |
-| Tamarack | Resort snow report page | 5 YouTube live cams |
+| Tamarack | Resort snow report page, with groomed runs | 5 YouTube live cams |
 | Brundage | Brundage app-data JSON | 6 stills, 4 live streams |
 | Bogus Basin | Conditions page | 9 (PrismCam, YouTube, parking cams) |
 | Sun Valley | Mountain report page | 7 stills (Prism, HDRelay) |
@@ -101,4 +101,4 @@ Every other US and Canadian area gets forecasts, odds, the track record (where t
 
 ## Adding a resort feed
 
-Every area is already in the catalog. To add a resort's own report or cams, add an entry to `REPORTS` that returns `{ new24, new48, new7d, overnight, base, summit, season, liftsOpen, liftsTotal, runsOpen, runsTotal, status, conditions, updated, comment }`, and webcams to `CAMS` as `{ name, image, page }` (add `bust: true` when the image server caches too long). Then add the resort's hosts to `ALLOW` in `api/proxy.js`.
+Every area is already in the catalog. To add a resort's own report or cams, add an entry to `REPORTS` that returns `{ new24, new48, new7d, overnight, base, summit, season, liftsOpen, liftsTotal, runsOpen, runsTotal, status, conditions, updated, comment }`, plus `groomed: [{ name, level, open }]` if the resort lists groomed runs (leave it out when it doesn't), and webcams to `CAMS` as `{ name, image, page }` (add `bust: true` when the image server caches too long). Then add the resort's hosts to `ALLOW` in `api/proxy.js`.
