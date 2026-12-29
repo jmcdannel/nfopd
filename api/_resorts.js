@@ -115,8 +115,8 @@ const omFor = r => r?.om ? r.om : !r || r.country === 'US' || r.country === 'CA'
 // Resort snow reports and webcams: read from each resort's own website.
 // Each report adapter fetches the resort's page or feed and returns
 // { new24, new48, new7d, overnight, base, summit, season, liftsOpen, liftsTotal, runsOpen, runsTotal, status, conditions, updated, comment }.
-// Readers that know which runs were groomed also return groomed: [{ name, level, open }] (empty = none groomed) and groomedAt.
-// level is the difficulty, or the mountain when the resort lists no difficulty.
+// Readers that know the resort's runs also return runs: [{ name, level, groomed, open }], every run and not just the groomed ones, and runsAt.
+// level is the difficulty, or the mountain when the resort lists no difficulty. status replaces the word "Open" (Sun Valley says "Expected").
 const strip = h => h == null ? null : String(h).replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&Prime;/g, '″').replace(/&rsquo;/g, '’').replace(/&lsquo;/g, '‘').replace(/&ldquo;/g, '“').replace(/&rdquo;/g, '”').replace(/&ndash;/g, '–').replace(/&mdash;/g, '—').replace(/&hellip;/g, '…').replace(/&deg;/g, '°').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, n) => +n > 31 && +n < 0x110000 ? String.fromCodePoint(+n) : m).replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
 const yt = id => `https://i.ytimg.com/vi/${id}/maxresdefault_live.jpg`;
 const ytw = id => `https://www.youtube.com/watch?v=${id}`;
@@ -132,15 +132,16 @@ function ytId(url) {
 }
 // yt:pure-end
 // groom:pure-start
-// The runs marked "Groomed" in a resort's trail table, given its header cells and rows as text.
+// Every run in a resort's trail table, given its header cells and rows as text.
 // Null when the table has no trail or condition column, so a page redesign never reads as "nothing groomed".
-function groomedRuns(head, rows) {
+function runsFromTable(head, rows) {
   const at = re => head.findIndex(h => re.test(h.trim())), name = at(/^(trail|run)s?( name)?$/i), cond = at(/^(condition|grooming)s?$/i);
-  if (name < 0 || cond < 0 || !rows.length) return null;
+  if (name < 0 || cond < 0) return null;
   const level = at(/^difficulty$/i), status = at(/^status$/i);
-  return rows.filter(c => c[name] && /\bgroomed\b/i.test(c[cond] || '') && !/\b(?:un|not |non-?)groomed\b/i.test(c[cond]))
-    .map(c => ({ name: c[name], level: c[level] || null, open: status < 0 || !c[status] ? null : !/clos/i.test(c[status]) }));
+  return some(rows.filter(c => c[name]).map(c => ({ name: c[name], level: runLevel(c[level]), groomed: /\bgroomed\b/i.test(c[cond] || '') && !/\b(?:un|not |non-?)groomed\b/i.test(c[cond]),
+    open: status < 0 || !c[status] ? null : !/clos/i.test(c[status]) })));
 }
+const some = a => a.length ? a : null;
 // One name for each difficulty: feeds say "novice", "GREEN_CIRCLE", "blue_black" and so on. Anything unknown is kept as it is.
 const RUN_LEVELS = [
   ['Beginner', /^(novice|beginner|easiest|green( circle)?)$/], ['Lower intermediate', /^green blue$/], ['Intermediate', /^(intermediate|blue( square)?)$/],
@@ -151,33 +152,34 @@ function runLevel(raw) {
   const t = String(raw ?? '').replace(/_/g, ' ').trim();
   return t ? RUN_LEVELS.find(([, re]) => re.test(t.toLowerCase()))?.[0] || t : null;
 }
-// Groups groomed runs by difficulty, easiest first: [['Beginner', [run, …]], …]. Runs with no level come last under null.
-function groomedByLevel(runs) {
+// Groups runs by difficulty, easiest first and A to Z inside each: [['Beginner', [run, …]], …]. Runs with no level come last under null.
+function runsByLevel(runs) {
   const rank = l => { const i = RUN_LEVELS.findIndex(([name]) => name === l); return i >= 0 ? i : l == null ? 99 : 50; };
   const by = new Map();
-  for (const g of runs) { const l = runLevel(g.level); if (!by.has(l)) by.set(l, []); by.get(l).push(g); }
-  return [...by].sort((a, b) => rank(a[0]) - rank(b[0]));
+  for (const g of runs) { const l = g.level ?? null; if (!by.has(l)) by.set(l, []); by.get(l).push(g); }
+  return [...by].map(([l, list]) => [l, list.sort((a, b) => a.name.localeCompare(b.name))]).sort((a, b) => rank(a[0]) - rank(b[0]));
 }
 // ReportPal (Brighton, Big Sky, Snoqualmie): trails sit under each area with groomed true or false. Nordic and uphill routes are left out.
-function groomedReportPal(j) {
+function runsReportPal(j) {
   const list = x => [].concat(x ?? []), areas = list(j.facilities?.areas?.area).filter(a => !/nordic|uphill/i.test(a?.name || ''));
-  const trails = areas.flatMap(a => list(a?.trails?.trail)).filter(t => t?.name && typeof t.groomed === 'boolean');
-  return trails.length ? trails.filter(t => t.groomed).map(t => ({ name: t.name, level: runLevel(t.difficulty), open: t.status ? /open/i.test(t.status) : null })) : null;
+  const trails = areas.flatMap(a => list(a?.trails?.trail)).filter(t => t?.name);
+  if (!trails.some(t => typeof t.groomed === 'boolean')) return null;
+  return trails.map(t => ({ name: t.name, level: runLevel(t.difficulty), groomed: t.groomed === true, open: t.status ? /open/i.test(t.status) : null }));
 }
 // Jackson Hole: trails keyed by id, groomingStatus "Groomed AM", "Groomed PM" or empty.
-function groomedJackson(lt) {
-  const trails = Object.values(lt?.trails || {}).filter(t => t?.name && t.groomingStatus != null);
-  return trails.length ? trails.filter(t => /^groomed/i.test(t.groomingStatus)).map(t => ({ name: t.name, level: runLevel(t.trailLevel), open: t.openingStatus ? /open/i.test(t.openingStatus) : null })) : null;
+function runsJackson(lt) {
+  return some(Object.values(lt?.trails || {}).filter(t => t?.name && t.groomingStatus != null)
+    .map(t => ({ name: t.name, level: runLevel(t.trailLevel), groomed: /^groomed/i.test(t.groomingStatus), open: t.openingStatus ? /open/i.test(t.openingStatus) : null })));
 }
 // Lookout Pass: slopes under each lift. Only groomed and open slopes carry those keys, set to "1".
-function groomedLookout(lifts) {
-  const slopes = lifts.flatMap(l => Object.values(l?.slopes || {})).filter(x => x?.name);
-  return slopes.length ? slopes.filter(x => String(x.groomed) === '1').map(x => ({ name: x.name, level: runLevel(x.difficulty), open: String(x.open) === '1' })) : null;
+function runsLookout(lifts) {
+  return some(lifts.flatMap(l => Object.values(l?.slopes || {})).filter(x => x?.name)
+    .map(x => ({ name: x.name, level: runLevel(x.difficulty), groomed: String(x.groomed) === '1', open: String(x.open) === '1' })));
 }
 // Sun Valley: one row per trail with its name, "Trail Expected" or "Trail Closed", and "Groomed" when it was. rows: [{ cells, mountain }].
-function groomedSunValley(rows) {
-  const trails = rows.map(r => ({ ...r, cells: r.cells.filter(Boolean) })).filter(r => r.cells.slice(1).some(c => /^trail (expected|open|closed)/i.test(c)));
-  return trails.length ? trails.filter(r => r.cells.slice(1).some(c => /^groomed$/i.test(c))).map(r => ({ name: r.cells[0], level: r.mountain, open: !r.cells.slice(1).some(c => /^trail closed/i.test(c)) })) : null;
+function runsSunValley(rows) {
+  return some(rows.map(r => { const [name, ...rest] = r.cells.filter(Boolean); return { name, rest, mountain: r.mountain, st: rest.map(c => c.match(/^trail (expected|open|closed)/i)?.[1]).find(Boolean)?.toLowerCase() }; })
+    .filter(r => r.st).map(r => ({ name: r.name, level: r.mountain, groomed: r.rest.some(c => /^groomed$/i.test(c)), open: r.st !== 'closed', ...(r.st === 'expected' ? { status: 'Expected' } : {}) })));
 }
 // groom:pure-end
 // A table cell's text. Icons count: with no text of its own, the cell reads as its icon's label.
@@ -220,7 +222,7 @@ function reportPal(base, name, page) {
     const j = JSON.parse(text), rw = j.currentConditions?.resortwide || {}, loc = j.currentConditions?.resortLocations?.location?.[0] || {}, inch = o => P.num(o?.inches);
     return { overnight: inch(loc.snowOverNight), new24: inch(loc.snow24Hours), new48: inch(loc.snow48Hours), new7d: inch(loc.snow7Days), season: inch(loc.snowSeasonTotal), base: inch(loc.base),
       liftsOpen: P.num(rw.numLiftsOpen), liftsTotal: P.num(rw.numLiftsTotal), runsOpen: P.num(rw.numTrailsOpen), runsTotal: P.num(rw.numTrailsTotal),
-      status: j.operations?.resortStatus || null, updated: j.updated ? fmtTime(j.updated) : null, comment: strip(typeof j.comments === 'string' ? j.comments : Array.isArray(j.comments?.comment) ? j.comments.comment.map(c => c?.text).filter(Boolean).join('\n\n') : j.comments?.comment), groomed: groomedReportPal(j) };
+      status: j.operations?.resortStatus || null, updated: j.updated ? fmtTime(j.updated) : null, comment: strip(typeof j.comments === 'string' ? j.comments : Array.isArray(j.comments?.comment) ? j.comments.comment.map(c => c?.text).filter(Boolean).join('\n\n') : j.comments?.comment), runs: runsReportPal(j) };
   } };
 }
 // "mc__" report blocks (Snowbasin, the same markup as Sun Valley).
@@ -296,19 +298,19 @@ const REPORTS = {
         const block = [...doc.querySelectorAll('.sr-report__block')].find(b => /chair lifts/i.test(b.querySelector('.sr-report__subtitle')?.textContent || ''));
         const rows = block ? [...block.querySelectorAll('tbody tr')] : [], liftsOpen = stat['lifts open'] ?? rows.filter(tr => /open/i.test(tr.querySelector('td')?.textContent || '') && !/clos/i.test(tr.querySelector('td')?.textContent || '')).length;
         // Trails table: Trail, Difficulty, Condition ("Groomed" or blank), Status. Cells can be icons, so their labels count as text.
-        let groomed = null, groomedAt = null;
+        let runs = null, runsAt = null;
         for (const t of doc.querySelectorAll('table')) {
-          const got = groomedRuns([...t.querySelectorAll('thead th, thead td')].map(h => h.textContent), [...t.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(cellText)));
+          const got = runsFromTable([...t.querySelectorAll('thead th, thead td')].map(h => h.textContent), [...t.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(cellText)));
           if (!got) continue;
-          groomed = [...(groomed || []), ...got];
+          runs = [...(runs || []), ...got];
           const d = (t.closest('.sr-report__block')?.textContent || '').match(/Last update:\s*(\d{4})\/(\d\d)\/(\d\d) (\d\d:\d\d)/i);
-          if (d) groomedAt ??= fmtTime(`${d[1]}-${d[2]}-${d[3]}T${d[4]}`);
+          if (d) runsAt ??= fmtTime(`${d[1]}-${d[2]}-${d[3]}T${d[4]}`);
         }
         const note = [...doc.querySelectorAll('.sr-patrol__message p')].map(x => x.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
         return { new24: stat['24 hrs summit'] ?? null, new48: stat['48 hrs summit'] ?? null, base: stat['mid base depth'] ?? null, summit: stat['summit base depth'] ?? null,
           season: P.num(doc.querySelector('.sr-summary__total-value')?.textContent), liftsOpen, liftsTotal: rows.length || null, runsOpen: stat['runs open'] ?? null, runsTotal: null,
           status: liftsOpen ? 'Open' : 'Closed', updated: (doc.querySelector('.sr-summary__updated')?.textContent || '').replace(/^\s*Last update:\s*/i, '').trim() || null,
-          conditions: stat['last storm total summit'] != null ? `Last storm ${stat['last storm total summit']}" at the summit` : null, comment: note.join('\n\n') || null, groomed, groomedAt };
+          conditions: stat['last storm total summit'] != null ? `Last storm ${stat['last storm total summit']}" at the summit` : null, comment: note.join('\n\n') || null, runs, runsAt };
       }
       const v = label => P.num(P.re(text, new RegExp('(\\d+(?:\\.\\d+)?)\\s*["″]\\s*' + label, 'i')));
       const lifts = [...doc.querySelectorAll('.mWPSList.type_lift .liftItem')], trails = [...doc.querySelectorAll('.trailItem')];
@@ -381,7 +383,7 @@ const REPORTS = {
       return { overnight: P.num(sr.new_snow_since_4pm), new24: P.num(sr.summit?.['24h']), new48: P.num(sr.summit?.['48h']), base: P.num(sr.base?.depth), summit: P.num(sr.summit?.depth), season: P.num(sr.summit?.season_total),
         liftsOpen: P.num(poll('operations_lifts')), liftsTotal: lifts.length || null, runsOpen: P.num(poll('operations_trails')), runsTotal: sum(lifts.map(l => Object.keys(l.slopes || {}).length)) || null,
         status: strip(poll('operations_hoursofweekday')), conditions: cond || null, updated: (j.last_updated_display || d.last_updated_display || j.last_updated || '').replace(/,\s*\d{4}/, '') || null,
-        comment: [strip(d.comments), strip(d.snow_weather_notes)].filter(Boolean).join('\n\n') || null, groomed: groomedLookout(lifts) };
+        comment: [strip(d.comments), strip(d.snow_weather_notes)].filter(Boolean).join('\n\n') || null, runs: runsLookout(lifts) };
     },
   },
   'lost-trail': {
@@ -408,8 +410,8 @@ const REPORTS = {
       const pair = n => { const m = (tab(n)?.querySelector('.mc-lifts__graph-value')?.textContent || '').match(/(\d+)\s*\/\s*(\d+)/); return m ? [+m[1], +m[2]] : [null, null]; };
       const [lo, lt] = pair('lifts-bald'), [ro, rt] = pair('trails-bald');
       const mountain = t => /dollar/i.test(t) ? 'Dollar Mountain' : /bald/i.test(t) ? 'Bald Mountain' : null;
-      const groomed = groomedSunValley([...doc.querySelectorAll('tr')].map(tr => ({ cells: [...tr.children].map(cellText), mountain: mountain(tr.closest('[data-tab]')?.getAttribute('data-tab') || '') })));
-      return { groomed, overnight: cell('overnight'), new24: cell('24 hours'), new7d: cell('7 days'), base: cell('base'), season: cell('season'), liftsOpen: lo, liftsTotal: lt, runsOpen: ro, runsTotal: rt,
+      const runs = runsSunValley([...doc.querySelectorAll('tr')].map(tr => ({ cells: [...tr.children].map(cellText), mountain: mountain(tr.closest('[data-tab]')?.getAttribute('data-tab') || '') })));
+      return { runs, overnight: cell('overnight'), new24: cell('24 hours'), new7d: cell('7 days'), base: cell('base'), season: cell('season'), liftsOpen: lo, liftsTotal: lt, runsOpen: ro, runsTotal: rt,
         status: (P.txt(doc, 'p.mc__alert') || (lo ? 'Open' : 'Closed')).split(':')[0], updated: (P.txt(doc, 'p.mc__timestamp') || '').replace(/^Last Updated:\s*/i, '') || null,
         comment: [P.txt(doc, 'p.mc__alert'), strip(doc.querySelector('.mc-weather .mc__callout .forecast-text')?.innerHTML)].filter(Boolean).join('\n\n') || null };
     },
@@ -486,7 +488,7 @@ const REPORTS = {
     return { overnight: v(top.newSnowSince6am), new24: v(top.newSnowLast24H), new48: v(top.newSnowLast48H), new7d: v(top.newSnowLast7D), base: v(mid.totalSnowDepth), summit: v(top.totalSnowDepth), season: v(top.seasonTotalSnow),
       liftsOpen: lo, liftsTotal: P.num(lt.liftStatus?.totalLifts), runsOpen: P.num(lt.trailStatus?.openTrails), runsTotal: P.num(lt.trailStatus?.totalTrails),
       status: lo > 0 ? 'Open' : 'Closed', updated: (sn.lastModified || j.lastModified) ? fmtTime(sn.lastModified || j.lastModified) : null, comment: strip(sn.detail) || null,
-      groomed: groomedJackson(lt), groomedAt: lt.lastModified && !isNaN(Date.parse(lt.lastModified)) ? fmtTime(lt.lastModified) : null };
+      runs: runsJackson(lt), runsAt: lt.lastModified && !isNaN(Date.parse(lt.lastModified)) ? fmtTime(lt.lastModified) : null };
   } },
   'big-sky': reportPal('https://www.bigskyresort.com', 'bs', 'https://www.bigskyresort.com/the-mountain/mountain-report'),
   'arapahoe-basin': mtnPowder('arapahoe-basin', 'https://www.arapahoebasin.com/snow-report/'),
