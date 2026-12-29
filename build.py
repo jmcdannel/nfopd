@@ -25,11 +25,11 @@ SKELETON = (
     '<!doctype html><html lang="en"><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
     "<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}"
-    "body{margin:0;background:#0B1626}img{max-width:100%}[hidden]{display:none!important}</style>"
+    "body{margin:0;background:#FFFFFF}img{max-width:100%}[hidden]{display:none!important}</style>"
     # Installable web app: manifest, icons and the tags phones read (website only).
     "<title>NFOPD</title>"
     '<meta name="description" content="No Friends On Powder Days: snow totals, forecasts, odds, resort reports and webcams from NOAA, the models and the resorts themselves.">'
-    '<meta name="theme-color" content="#0B1626">'
+    '<meta name="theme-color" content="#FFFFFF">'
     '<link rel="manifest" href="/manifest.webmanifest">'
     '<link rel="icon" href="/favicon.ico" sizes="48x48">'
     '<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">'
@@ -37,7 +37,7 @@ SKELETON = (
     '<meta name="mobile-web-app-capable" content="yes">'
     '<meta name="apple-mobile-web-app-capable" content="yes">'
     '<meta name="apple-mobile-web-app-title" content="NFOPD">'
-    '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
+    '<meta name="apple-mobile-web-app-status-bar-style" content="default">'
     "</head><body>"
 )
 # Sentry: error tracking and a feedback form (website only). Paste the project's DSN here, or set NFOPD_SENTRY_DSN
@@ -62,7 +62,7 @@ def sentry_snippet(dsn: str) -> str:
         "Sentry.init({dsn:" + json.dumps(dsn) + ",release:" + json.dumps(release) + ","
         "environment:location.hostname==='nfopd.vercel.app'?'production':'development',sendDefaultPii:false,"
         "ignoreErrors:['ResizeObserver loop','Load failed','Failed to fetch','NetworkError'],"
-        "integrations:[Sentry.feedbackIntegration({autoInject:false,colorScheme:'dark',showBranding:false,isNameRequired:false,isEmailRequired:false,"
+        "integrations:[Sentry.feedbackIntegration({autoInject:false,colorScheme:'light',showBranding:false,isNameRequired:false,isEmailRequired:false,"
         "formTitle:'Send feedback',messagePlaceholder:'What went wrong, or what would make NFOPD better?',submitButtonLabel:'Send',successMessageText:'Thanks. Got it.'})]});"
         "early.forEach(function(e){e instanceof Error?Sentry.captureException(e):e&&Sentry.captureMessage(String(e))});"
         "var fb=Sentry.getFeedback&&Sentry.getFeedback(),btn=document.getElementById('feedback');if(fb&&btn){btn.hidden=false;fb.attachTo(btn)}};"
