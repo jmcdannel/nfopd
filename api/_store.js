@@ -1,5 +1,6 @@
-// Powder alert signups, kept in Redis over its REST API (Upstash, added from the Vercel Marketplace, which sets the
-// two variables below). With no database connected, configured() is false and the page doesn't offer alerts.
+// Powder alert signups, kept in Redis. Either Vercel Marketplace database works: Redis Cloud, which sets REDIS_URL, or
+// Upstash, which sets the KV_REST_API_* pair (preferred when both are there, since it needs no open connection).
+// With no database connected, configured() is false and the page doesn't offer alerts.
 //
 //   <prefix>:subs          hash: id -> { sub: { endpoint, keys }, favs, min, tz }
 //   <prefix>:vapid         the key pair that signs this site's pushes, made on first use
@@ -9,10 +10,32 @@ const crypto = require('crypto');
 
 const url = () => process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const token = () => process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-const configured = () => !!(url() && token());
+const rest = () => !!(url() && token());
+const configured = () => rest() || !!process.env.REDIS_URL;
 const key = k => `nfopd:${process.env.VERCEL_ENV || 'development'}:${k}`;
 
+// The REDIS_URL connection is shared by everything one server instance does. Vercel pauses idle instances, which can leave
+// a dead connection behind, so one that has sat unused for a few seconds is replaced instead of trusted.
+let conn = null, usedAt = 0;
+function connection() {
+  if (conn && Date.now() - usedAt > 5000) disconnect();
+  usedAt = Date.now();
+  if (conn) return conn;
+  const forget = () => { if (conn === mine) conn = null; };
+  const mine = conn = (async () => {
+    const { createClient } = await import('redis');
+    const c = createClient({ url: process.env.REDIS_URL, RESP: 2, socket: { connectTimeout: 8000, reconnectStrategy: false } }); // RESP 2: the same reply shapes as the REST API
+    c.on('error', e => { console.error('redis', e.message); forget(); });
+    await c.connect();
+    return c;
+  })();
+  mine.catch(forget);
+  return mine;
+}
+function disconnect() { const old = conn; conn = null; old?.then(c => c.destroy()).catch(() => {}); }
+
 async function redis(...cmd) {
+  if (!rest()) return (await connection()).sendCommand(cmd.map(String));
   const r = await fetch(url(), { method: 'POST', headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd.map(String)), signal: AbortSignal.timeout(10000) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new Error(`Redis ${cmd[0]}: ${j.error || r.status}`);
@@ -48,4 +71,4 @@ async function vapidKeys() {
   return (vapid = JSON.parse(saved));
 }
 
-module.exports = { configured, idOf, getSub, saveSub, dropSub, countSubs, allSubs, claim, release, vapidKeys };
+module.exports = { configured, idOf, getSub, saveSub, dropSub, countSubs, allSubs, claim, release, vapidKeys, disconnect };
