@@ -330,10 +330,16 @@ select.plain { appearance: none; min-height: 44px; background: var(--night) url(
 .panel [data-slot] { max-width: 1120px; margin: 0 auto; }
 .panel [data-slot="summary"] { max-width: none; }
 .panel > [data-slot]:not([data-slot="summary"]) { padding-top: 30px; }
-.panel[data-panel="all"] > [data-slot]:not([data-slot="summary"]) { margin-top: 40px; border-top: 2px solid var(--rule); }
+.panel > [data-slot] + [data-slot] { margin-top: 40px; border-top: 2px solid var(--rule); }
 .block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
 [data-slot="summary"] .block-body > :not(.hero) { width: 100%; max-width: 1120px; margin-inline: auto; }
 .block-body { gap: 26px; margin: 0; max-width: none; }
+/* Trail map links */
+.mapcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.mapcard { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border: 1px solid var(--rule-2); border-radius: 14px; color: var(--snow); text-decoration: none; }
+.mapcard:hover { border-color: var(--mute); }
+.mapcard > svg { width: 72px; height: 54px; flex: none; }
+.mapcard > span { display: grid; gap: 2px; min-width: 0; }
 /* Charts and tables that scroll sideways keep the swipe to themselves */
 .chart-scroll, .table-scroll, .tl-scroll, .periods, .panel .seg { overscroll-behavior-x: contain; }
 .leaflet-touch-drag { touch-action: none; }
@@ -585,8 +591,11 @@ const UA = 'NFOPD/1.0 (No Friends On Powder Days snow app; github.com/jmcdannel/
 // server:start
 const MIN = 60e3, H = 3600e3, DAY = 864e5;
 // server:end
-const TABS = ['summary', 'forecast', 'noaa', 'report', 'cams', 'discussion', 'accuracy'];
-const TAB_LABEL = { summary: 'Summary', forecast: 'Snow Forecast', accuracy: 'Accuracy', noaa: 'NOAA 7-Day', report: 'Snow Report', cams: 'Cams', discussion: 'Discussions' };
+// A resort page's tabs, in order, and the sections stacked on each. Everything (the first tab) stacks them all.
+const PAGES = { summary: ['summary'], snow: ['forecast', 'snowpack'], weather: ['noaa', 'hourly', 'discussion'], resort: ['report', 'trailmap', 'cams'], accuracy: ['accuracy'] };
+const PAGE_OF = Object.fromEntries(Object.entries(PAGES).flatMap(([p, secs]) => secs.map(t => [t, p])));
+// What can follow a resort's id in a link: a page, or a section (which opens its page there).
+const LINKS = [...new Set([...Object.keys(PAGES), ...Object.keys(PAGE_OF)])];
 const REGIONS = ['Idaho', 'Northern Rockies', 'Utah', 'Colorado', 'Pacific Northwest', 'California & Nevada', 'Southwest', 'Alaska', 'Midwest', 'Northeast', 'Southeast',
   'British Columbia', 'Alberta', 'Quebec', 'Ontario', 'Prairies', 'Atlantic Canada', 'Yukon',
   'France', 'Switzerland', 'Austria', 'Italy', 'Germany', 'Pyrenees', 'Scandinavia', 'Eastern Europe', 'Japan', 'Korea & China', 'Australia', 'New Zealand', 'South America'];
@@ -1420,7 +1429,7 @@ const MEM = new Map();
 const INFLIGHT = new Map();
 // Data this device fetched is also kept in IndexedDB: reused while fresh, and shown (marked stale) when a source is down.
 // Bump CACHE_V whenever a cached data shape changes, so devices drop entries saved by older code.
-const CACHE_V = 'bbb28b7ef:';
+const CACHE_V = 'b3286dd79:';
 const Disk = {
   db: null,
   open() {
@@ -2100,11 +2109,11 @@ const ICON = {
 // Tab icons for the pill bar.
 const TAB_ICON = Object.fromEntries(Object.entries({
   all: '<rect x="3" y="3" width="14" height="5" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="12" y="11" width="5" height="6" rx="1.5"/>',
-  summary: '<path d="M8 2.5h4v12H8zM8 6h2M8 9.5h2M3 17.5c2-3 4-3 7-3s5 0 7 3z"/>', forecast: '<path d="M3 17h14M5 14v-3M8.3 14V7M11.7 14V4M15 14V9"/>',
-  noaa: '<path d="M5.5 15h8.7a3.3 3.3 0 0 0 .3-6.6 4.7 4.7 0 0 0-9-.7A3.7 3.7 0 0 0 5.5 15z"/>', report: '<path d="M2.5 16.500L8 5l3.3 6 1.7-2.5 4.5 8zM6.3 9l1.7 1.300L9.7 9"/>',
-  cams: '<rect x="2.5" y="5.5" width="10.5" height="9" rx="2"/><path d="M13 9l4.5-2.500v7L13 11z"/>', discussion: '<path d="M4 4h12a1.2 1.2 0 0 1 1.2 1.200v6.600A1.2 1.2 0 0 1 16 13h-5l-4 3.500V13H4a1.2 1.2 0 0 1-1.2-1.200V5.200A1.2 1.2 0 0 1 4 4z"/>',
+  summary: '<path d="M8 2.5h4v12H8zM8 6h2M8 9.5h2M3 17.5c2-3 4-3 7-3s5 0 7 3z"/>', snow: '<path d="M3 17h14M5 14v-3M8.3 14V7M11.7 14V4M15 14V9"/>',
+  weather: '<path d="M5.5 15h8.7a3.3 3.3 0 0 0 .3-6.6 4.7 4.7 0 0 0-9-.7A3.7 3.7 0 0 0 5.5 15z"/>', resort: '<path d="M2.5 16.500L8 5l3.3 6 1.7-2.5 4.5 8zM6.3 9l1.7 1.300L9.7 9"/>',
   accuracy: '<circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3"/><path d="M10 1.500V5M10 15v3.500M1.5 10H5M15 10h3.5"/>',
 }).map(([k, p]) => [k, `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`]));
+const TRAILS = '<svg viewBox="0 0 72 54" aria-hidden="true"><path d="M2 52L28 10l9 13 7-9 26 38z" fill="#CFE6F8" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><g fill="none" stroke-width="3" stroke-linecap="round"><path d="M27 17c-6 9 3 12-5 20-3 4-6 6-7 11" stroke="var(--run-green)"/><path d="M30 18c4 8-2 13 3 19 3 4 0 7 1 11" stroke="var(--run-blue)"/><path d="M45 21c-3 8 6 10 4 17-1 4 3 6 5 10" stroke="var(--stake-ink)"/></g></svg>';
 const HOUSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.500L18 9.500H15.700V17H4.300V9.500H2Z" fill="currentColor"/></svg>';
 const PEAKS = '<svg class="peaks" viewBox="0 0 1280 620" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><path d="M0 620 V430 C 120 380 200 400 300 350 C 380 380 460 400 560 330 C 660 380 700 420 800 400 L1280 380 V620 Z" fill="#A9D6F5"/><path d="M480 620 C 640 500 760 330 940 96 C 1010 150 1100 300 1280 400 V620 Z" fill="#E9F6FF"/><path d="M940 96 C 1010 150 1100 300 1280 400 V620 H1010 C 1060 480 960 400 1000 300 C 1010 230 960 170 940 96 Z" fill="#8CC3EC"/><path d="M0 620 V500 C 200 440 380 520 620 480 C 860 440 1060 520 1280 470 V620 Z" fill="#CFE9FB"/></svg>';
 // The resort hero is a wide, short band: stretch the range to fit it there, so the summit isn't cropped.
@@ -2373,12 +2382,12 @@ function parseRoute() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (!h || h === 'home') return { view: 'home' };
   if (h === 'find') return { view: 'find' };
-  for (const t of TABS) if (h.endsWith('-' + t) && RBYID[h.slice(0, -t.length - 1)]) return { view: 'resort', id: h.slice(0, -t.length - 1), tab: t };
   if (RBYID[h]) return { view: 'resort', id: h, tab: 'all' };
+  for (const t of LINKS) if (h.endsWith('-' + t) && RBYID[h.slice(0, -t.length - 1)]) return { view: 'resort', id: h.slice(0, -t.length - 1), tab: PAGE_OF[t] || t, sec: PAGE_OF[t] && t };
   return { view: 'home' };
 }
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1)), sid = h.replace(new RegExp(`-(${TABS.join('|')})$`), '');
+  const h = decodeURIComponent(location.hash.slice(1)), sid = h.replace(new RegExp(`-(${LINKS.join('|')})$`), '');
   if (sid.startsWith('@') && !RBYID[sid]) {
     $('#main').innerHTML = '<div class="wrap"><p class="loading">Finding that spot</p></div>';
     ensureSpot(sid).then(sp => { if (!sp) location.hash = ''; else route(); });
@@ -2388,11 +2397,11 @@ function route() {
   if (state.route.id) { state.current = state.route.id; store.set('current', state.current); }
   renderMine();
   const main = $('#main');
-  if (state.route.view === 'resort' && main.dataset.resort === state.route.id && main.dataset.mode === Net.mode && pager) { pager.show(state.route.tab); return; }
+  if (state.route.view === 'resort' && main.dataset.resort === state.route.id && main.dataset.mode === Net.mode && pager) { pager.show(state.route.tab, state.route.sec); return; }
   leaveResort();
   if (state.route.view === 'home') renderHome(main);
   else if (state.route.view === 'find') renderFind(main);
-  else renderResort(main, RBYID[state.route.id], state.route.tab);
+  else renderResort(main, RBYID[state.route.id], state.route.tab, state.route.sec);
   window.scrollTo(0, 0);
 }
 $('#main').addEventListener('click', e => {
@@ -2644,7 +2653,7 @@ function drawPinMap(r) {
   dropPinMap();
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const map = pinMapRef = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.5, zoomAnimation: !calm, fadeAnimation: !calm, inertia: !calm }).setView([r.flat, r.flon], 12);
-  const near = [], goTo = (lat, lon) => { location.hash = spotId(Math.max(-85, Math.min(85, lat)), ((lon + 540) % 360) - 180) + '-noaa'; };
+  const near = [], goTo = (lat, lon) => { location.hash = spotId(Math.max(-85, Math.min(85, lat)), ((lon + 540) % 360) - 180) + '-weather'; };
   $('#pin-go').onclick = () => { const c = map.getCenter(); goTo(c.lat, c.lng); };
   const Tiles = nfTiles(), esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
   new Tiles(esri + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' }).addTo(map);
@@ -2749,41 +2758,42 @@ function drawRank() {
   const more = $('#rank-more'); if (more) more.onclick = () => { state.rankLimit = Infinity; drawRank(); };
 }
 // ---------------------------------------------------------------- Resort page
-// A resort is a row of panels you swipe between: Everything first, then one per section. The pill bar at the bottom of
-// the screen jumps to a panel. Each section exists once and moves into the panel in view, so its data loads once;
-// Everything stacks them all, and they load as they come near the viewport.
-const SECTION_TITLE = { summary: 'This morning', forecast: 'Snow forecast', accuracy: 'Accuracy report', noaa: 'NOAA 7-day', report: 'Snow report', cams: 'Webcams', discussion: 'Discussions' };
-const NAV_LABEL = { all: 'Everything', summary: 'Summary', forecast: 'Forecast', accuracy: 'Accuracy', noaa: 'NOAA', report: 'Report', cams: 'Cams', discussion: 'Discussions' };
+// A resort is a row of panels you swipe between: Everything first, then one per page in PAGES. The pill bar at the bottom
+// of the screen jumps to a panel. Each section exists once and moves into the panel in view, so its data loads once.
+// Everything stacks them all. Sections load as they come near the viewport.
+const SECTION_TITLE = { summary: 'This morning', forecast: 'Snow forecast', snowpack: 'Snowpack and season', noaa: 'NOAA 7-day', hourly: 'Hour by hour', discussion: 'Discussions', report: 'Snow report', trailmap: 'Trail map', cams: 'Webcams', accuracy: 'Accuracy report' };
+const NAV_LABEL = { all: 'Everything', summary: 'Summary', snow: 'Snow', weather: 'Weather', resort: 'Resort', accuracy: 'Accuracy' };
 let pager = null, lazy = null;
-const tabsFor = r => r.spot ? TABS.filter(t => t !== 'report' && t !== 'cams') : TABS;
+const pagesFor = r => Object.keys(PAGES).filter(p => !r.spot || p !== 'resort'); // a spot on the map has no resort behind it
 // Everything a page holds on to: called on every page change.
 function leaveResort() {
   pager?.stop(); pager = null; lazy?.disconnect(); heroWatch?.disconnect(); dropPinMap(); $('#pills').innerHTML = '';
   if (state.map) { state.map.remove(); state.map = null; } if (Find.map) { Find.map.remove(); Find.map = null; }
   delete $('#main').dataset.resort;
 }
-function renderResort(main, r, tab) {
+function renderResort(main, r, tab, sec) {
   main.dataset.resort = r.id; main.dataset.mode = Net.mode;
   // How fresh the forecast is, so two people comparing numbers can tell why they differ. Same cached call the page uses.
-  if (Net.mode !== 'snapshot') getModels(r).then(m => {
+  if (Net.mode !== 'snapshot' && Net.mode !== 'starting') getModels(r).then(m => {
     const el = $('#r-asof'); if (!el || main.dataset.resort !== r.id) return;
     const at = new Date(m.asOf || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     el.innerHTML = `Forecast as of ${esc(at)} · ` + (m.method === 'daily' ? `<b class="asof-warn">Backup forecast method (the main one is unavailable); numbers may differ</b>` : 'updates about every 30 min');
   }, () => {});
-  const tabs = tabsFor(r), pages = ['all', ...tabs], official = !isUS(r), name = t => t === 'noaa' && official ? 'Official' : NAV_LABEL[t];
+  const pages = ['all', ...pagesFor(r)], tabs = pages.slice(1).flatMap(p => PAGES[p]), name = p => NAV_LABEL[p];
   main.innerHTML = `<div class="rhead sky"><div><div class="rhead-top"><h1>${esc(r.name)}</h1>${r.spot ? '' : starBtn(r)}<span id="r-home">${homeBtn(r)}</span></div><div class="meta">${metaHtml(r)}</div><p class="asof" id="r-asof" aria-live="polite"></p></div></div>
-    <div class="pager" id="pager">${pages.map(p => `<div class="panel" data-panel="${p}" role="group" aria-label="${name(p)}">${(p === 'all' ? tabs : [p]).map(t => `<div data-slot="${t}"></div>`).join('')}</div>`).join('')}</div>`;
+    <div class="pager" id="pager">${pages.map(p => `<div class="panel" data-panel="${p}" role="group" aria-label="${name(p)}">${(PAGES[p] || tabs).map(t => `<div data-slot="${t}"></div>`).join('')}</div>`).join('')}</div>`;
   $('#pills').innerHTML = `<nav class="pillbar" aria-label="${esc(r.name)} sections">${pages.map(p => `<a href="#${esc(r.id)}${p === 'all' ? '' : '-' + p}" data-page="${p}">${TAB_ICON[p]}<span>${name(p)}</span></a>`).join('')}</nav>`;
-  const title = t => t === 'noaa' && official ? 'Official forecast' : SECTION_TITLE[t];
+  const title = t => t === 'noaa' && !isUS(r) ? 'Official forecast' : SECTION_TITLE[t];
   const blocks = Object.fromEntries(tabs.map(t => [t, Object.assign(document.createElement('section'), { className: 'block', id: 'b-' + t,
     innerHTML: `<h2 class="${t === 'summary' ? 'visually-hidden' : 'block-title'}" id="bh-${t}">${title(t)}</h2><div class="wrap block-body" id="bb-${t}"><p class="loading">Loading</p></div>` })]));
   for (const t of tabs) { blocks[t].dataset.block = t; blocks[t].setAttribute('aria-labelledby', 'bh-' + t); }
-  const run = { summary: tabSummary, forecast: tabForecast, accuracy: tabAccuracy, noaa: tabNoaa, report: tabReport, cams: tabCams, discussion: tabDiscussion };
+  const run = { summary: tabSummary, forecast: tabForecast, snowpack: tabSnowpack, noaa: tabNoaa, hourly: tabHourly, discussion: tabDiscussion, report: tabReport, trailmap: tabTrailMap, cams: tabCams, accuracy: tabAccuracy };
   const started = new Set();
-  const start = t => { if (!blocks[t] || started.has(t)) return; started.add(t); run[t]($('#bb-' + t), r); };
+  const start = t => { if (!blocks[t] || started.has(t) || Net.mode === 'starting') return; // the page is drawn again once it knows where live data comes from
+    started.add(t); run[t]($('#bb-' + t), r); };
   lazy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) start(e.target.dataset.block); }), { rootMargin: '900px 0px' });
   pager = makePager($('#pager'), $('.pillbar'), pages, blocks, start, r);
-  pager.show(tab);
+  pager.show(tab, sec);
   tabs.forEach(t => lazy.observe(blocks[t]));
 }
 const SCROLLERS = '.chart-scroll, .table-scroll, .tl-scroll, .periods, .seg';
@@ -2802,7 +2812,7 @@ function makePager(box, bar, pages, blocks, start, r) {
   const place = p => {
     box.querySelectorAll('.ghost').forEach(g => g.remove());
     for (const [t, b] of Object.entries(blocks)) {
-      const to = slotOf(p === 'all' ? 'all' : t, t); if (b.parentNode === to) continue;
+      const to = slotOf(p === 'all' ? 'all' : PAGE_OF[t], t); if (b.parentNode === to) continue;
       const kept = [...b.querySelectorAll(SCROLLERS)].map(x => [x, x.scrollLeft]);
       to.append(b); kept.forEach(([x, l]) => { if (l) x.scrollLeft = l; });
     }
@@ -2810,8 +2820,17 @@ function makePager(box, bar, pages, blocks, start, r) {
     if (cur) box.classList.add('still');
     cur = p; mark(p);
     clearTimeout(near);
-    if (p === 'all') start('summary');
-    else { start(p); near = setTimeout(() => { const i = pages.indexOf(p); start(pages[i - 1]); start(pages[i + 1]); }, 700); } // the panels a swipe would show next
+    const first = q => start((PAGES[q] || PAGES.summary)[0]); first(p);
+    if (p !== 'all') near = setTimeout(() => { const i = pages.indexOf(p); first(pages[i - 1]); if (pages[i + 1]) first(pages[i + 1]); }, 700); // the panels a swipe would show next
+  };
+  // A link to a section lower on a page lands on it, and stays on it while the sections above load, until the reader moves.
+  const HANDS = ['pointerdown', 'wheel', 'keydown'];
+  let aimed = null;
+  const unaim = () => { if (!aimed) return; aimed.ro.disconnect(); clearTimeout(aimed.timer); HANDS.forEach(e => removeEventListener(e, unaim)); aimed = null; };
+  const aim = t => {
+    const go = () => { const by = blocks[t].getBoundingClientRect().top - $('.topbar').offsetHeight - 16; if (Math.abs(by) > 1) scrollBy({ top: by, behavior: 'instant' }); };
+    aimed = { ro: new ResizeObserver(go), timer: setTimeout(unaim, 6000) };
+    aimed.ro.observe(panel(cur)); HANDS.forEach(e => addEventListener(e, unaim, { passive: true }));
   };
   const arrive = (p, y) => {
     if (cur === 'all' && p !== 'all') allPos = Math.max(0, depth());
@@ -2844,20 +2863,23 @@ function makePager(box, bar, pages, blocks, start, r) {
     swiping = false;
     if (pages[i] !== cur) arrive(pages[i], 0); else place(cur);
   };
-  const show = p => {
+  const show = (p, sec) => {
     if (!pages.includes(p)) p = 'all';
-    clearTimeout(timer); swiping = false;
+    clearTimeout(timer); swiping = false; unaim();
+    const lower = p !== 'all' && PAGES[p].indexOf(sec) > 0;
+    if (p === cur && lower) { toPage(p); place(p); aim(sec); return; }
     if (p === cur) { toPage(p); place(p); if (depth() > 0) scrollTo({ top: scrollY - depth(), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); return; }
     const first = !cur; if (first) place(p); else arrive(p, p === 'all' ? allPos : 0);
     toPage(p);
     if (!first) { const el = panel(p); el.classList.remove('fresh'); void el.offsetWidth; el.classList.add('fresh'); }
+    if (lower) aim(sec);
   };
   box.addEventListener('scroll', onScroll, { passive: true });
   bar.onclick = e => { const a = e.target.closest('[data-page]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); show(a.dataset.page); };
   // A rotated phone or resized window keeps the same panel in view.
   const ro = new ResizeObserver(() => { if (box.clientWidth === width) return; width = box.clientWidth; if (cur && !swiping) toPage(cur); });
   ro.observe(box);
-  return { show, stop: () => { clearTimeout(timer); clearTimeout(near); ro.disconnect(); box.removeEventListener('scroll', onScroll); } };
+  return { show, stop: () => { unaim(); clearTimeout(timer); clearTimeout(near); ro.disconnect(); box.removeEventListener('scroll', onScroll); } };
 }
 // A section that fails to load is worth knowing about (when error tracking is on): one report per kind of failure per visit.
 const reported = new Set();
@@ -2934,7 +2956,6 @@ async function tabForecast(el, r) {
     <div class="report-grid wins" id="f-tiles"></div>
     ${slot('f-chart', 'Daily snowfall', 'NFOPD blend · thin lines show the model range')}
     ${slot('f-models', 'Model by model', `Inches · from each model's liquid, hour by hour at this elevation · NWS as issued · <a href="https://nfopd.vercel.app/methods" target="_blank" rel="noopener">methods</a>`)}
-    ${slot('f-hourly', isUS(r) ? 'NWS hourly, next 7 days' : 'Hourly, next 7 days', isUS(r) ? 'NOAA grid forecast' : isCA(r) ? 'Canadian GEM model' : 'Best regional model (Open-Meteo)')}
 `;
   $('#f-models').classList.add('navy', 'card');
   el.querySelector('.seg').onclick = e => { const b = e.target.closest('[data-elev]'); if (!b) return; state.elev = b.dataset.elev; store.set('elev', state.elev); tabForecast(el, r); };
@@ -2947,9 +2968,13 @@ async function tabForecast(el, r) {
     gridP.then(g => { if (g.value) { cur.grid = g.value; draw(); } });
     ensP.then(e => { cur.ens = e.value || { error: e.reason }; draw(); });
   }
-  const grid = await gridP;
-  fill('f-hourly', grid.value ? hourlyChart(grid.value, r) + `<p class="mute small" style="margin:0">${grid.value.source === 'model' ? 'Snow level here is the GEM freezing level minus 1,000 ft.' : `Grid point elevation ${fmtFt(grid.value.elev)} ft · issued ${esc(fmtTime(grid.value.updated, grid.value.tz))}`}</p>` : errBox('Hourly forecast', grid.reason));
-  if (grid.value) hourlyHover(grid.value);
+}
+async function tabHourly(el, r) {
+  el.innerHTML = slot('f-hourly', isUS(r) ? 'NWS hourly, next 7 days' : 'Hourly, next 7 days', isUS(r) ? 'NOAA grid forecast' : isCA(r) ? 'Canadian GEM model' : 'Best regional model (Open-Meteo)');
+  let grid;
+  try { grid = await getGrid(r); } catch (e) { fill('f-hourly', errBox('Hourly forecast', e)); return; }
+  fill('f-hourly', hourlyChart(grid, r) + `<p class="mute small" style="margin:0">${grid.source === 'model' ? 'Snow level here is the GEM freezing level minus 1,000 ft.' : `Grid point elevation ${fmtFt(grid.elev)} ft · issued ${esc(fmtTime(grid.updated, grid.tz))}`}</p>`);
+  hourlyHover(grid);
 }
 function drawForecast(r, models, grid, elev, ens) {
   const days = buildDays(models, grid, elev), fut = days.filter(d => !d.past);
@@ -3101,8 +3126,12 @@ function runListHtml(runs, show) {
   return groups.map(([level, list, shown]) => `<section class="run-group"><h4>${SIGN[level] || ''}<span>${esc(level || 'Other runs')}</span><span class="run-count">${list.filter(g => g.groomed).length} of ${list.length} groomed</span></h4>
     <ul>${shown.map(g => `<li${g.open === false ? ' class="shut"' : ''}><span class="run-name">${esc(g.name)}</span>${g.groomed ? '<span class="cord">Groomed</span>' : ''}<span class="run-st${g.open ? ' on' : ''}">${g.open == null ? '' : g.open ? esc(g.status || 'Open') : 'Closed'}</span></li>`).join('')}</ul></section>`).join('');
 }
-function drawRuns(el, x) {
-  if (!el || !Array.isArray(x.runs) || !x.runs.length) return;
+function drawRuns(el, x, r) {
+  if (!el) return;
+  if (!Array.isArray(x.runs) || !x.runs.length) { // no run list: point at the resort's own grooming page, where one is known
+    const u = GROOMING[r.id]; if (u) el.innerHTML = `<section class="sec"><div class="sec-head"><h3>Runs and grooming</h3></div><p class="empty">NFOPD doesn't have ${esc(r.name)}'s run list right now. <a href="${esc(u)}" target="_blank" rel="noopener">See the grooming report on ${esc(host(u))} ${ICON.out}</a></p></section>`;
+    return;
+  }
   let show = 'all';
   el.innerHTML = `<section class="sec"><div class="sec-head"><h3>Runs and grooming</h3>${x.runsAt ? `<span class="src">Updated ${esc(x.runsAt)}</span>` : ''}</div>
     <div class="controls"><div class="seg" role="group" aria-label="Show runs">${Object.entries(RUN_SHOW).filter(([k]) => k !== 'open' || x.runs.some(g => g.open != null)).map(([k, [l, f]]) => `<button type="button" data-runs="${k}" aria-pressed="${k === show}">${l} <b>${x.runs.filter(f).length}</b></button>`).join('')}</div></div>
@@ -3117,39 +3146,56 @@ function drawRuns(el, x) {
 async function tabReport(el, r) {
   const a = reportFor(r);
   el.innerHTML = `${slot('r-report', a?.agg ? 'Resort-submitted report' : 'From the resort', a ? `From <a href="${esc(httpsUrl(a.page) || r.site)}" target="_blank" rel="noopener">${esc(host(a.page || r.site))} ${ICON.out}</a>` : '')}
-    <div id="r-runs"></div>
-    ${hasSnotel(r) ? slot('r-snotel', 'Nearest SNOTEL station', 'USDA NRCS, observed') : ''}
-    ${slot('r-season', 'Season so far', 'Reanalysis via Open-Meteo' + (hasSnotel(r) ? ' · SNOTEL median' : ''))}`;
-  getSeason(r).then(x => fill('r-season', seasonHtml(x)), e => fill('r-season', errBox('Season history', e)));
-  if (!a) fill('r-report', `<p class="empty">No snow report feed is connected for ${esc(r.name)} yet.${r.site ? ` <a href="${esc(r.site)}" target="_blank" rel="noopener">Open the resort's website</a>.` : ''}</p>`);
+    <div id="r-runs"></div>`;
+  if (!a) { fill('r-report', `<p class="empty">No snow report feed is connected for ${esc(r.name)} yet.${r.site ? ` <a href="${esc(r.site)}" target="_blank" rel="noopener">Open the resort's website</a>.` : ''}</p>`); drawRuns($('#r-runs'), {}, r); return; }
   const runsEl = $('#r-runs');
   const [rep, sn] = await Promise.allSettled([getReport(r), getSnotel(r)]);
-  if (a) {
-    const x = rep.value;
-    if (!x) fill('r-report', errBox('The resort report', rep.reason));
-    else {
-      const kv = (k, v, unit = '"') => v == null || v === '' ? '' : `<div class="kv"><span class="k">${k}</span><span class="v">${typeof v === 'number' ? fmtIn(v) + unit : esc(v)}</span></div>`;
-      const open = x.status && /\bopen\b/i.test(x.status) && !/clos/i.test(x.status);
-      drawRuns(runsEl, x);
-      fill('r-report', `<div class="controls">${x.status ? `<span class="pill ${open ? 'good' : 'mute'}">${esc(x.status)}</span>` : ''}${x.updated ? `<span class="mute small">Updated ${esc(x.updated)}</span>` : ''}${x.via ? `<span class="mute small">via ${esc(x.via)}</span>` : ''}</div>
-        <div class="report-grid">${kv('Overnight', x.overnight)}${kv('24 hours', x.new24)}${kv('48 hours', x.new48)}${kv('7 days', x.new7d)}${kv('Base depth', x.base)}${kv('Summit depth', x.summit)}${kv('Season total', x.season)}
-        ${x.liftsOpen != null ? kv('Lifts open', `${x.liftsOpen}${x.liftsTotal ? ' / ' + x.liftsTotal : ''}`) : ''}${x.runsOpen != null ? kv('Runs open', `${x.runsOpen}${x.runsTotal ? ' / ' + x.runsTotal : ''}`) : ''}${kv('Surface', x.conditions)}</div>
-        ${x.comment ? `<h3>From the mountain</h3><p class="comment">${esc(x.comment.replace(/[ \t]{2,}/g, ' '))}</p>` : ''}<p class="bs-tease" id="r-bs-tease" hidden></p>`);
-    }
-  }
-  const s = sn.value;
-  if (a && rep.value) {
-    const tease = hm => {
-      const el = $('#r-bs-tease'), j = bsJudge(r, rep.value, bsFacts(s, hm));
-      if (!el || $('#main').dataset.resort !== r.id || j.score == null) return;
-      el.innerHTML = `BS meter: <b>${esc(BS_BANDS[j.band][1])}</b>, ${j.score} out of 100. <a href="#${esc(r.id)}-accuracy">See the receipts</a>`; el.hidden = false;
-    };
-    getHourlyModel(r).then(tease, () => tease(null));
-  }
+  const x = rep.value;
+  if (!x) { fill('r-report', errBox('The resort report', rep.reason)); drawRuns(runsEl, {}, r); return; }
+  const kv = (k, v, unit = '"') => v == null || v === '' ? '' : `<div class="kv"><span class="k">${k}</span><span class="v">${typeof v === 'number' ? fmtIn(v) + unit : esc(v)}</span></div>`;
+  const open = x.status && /\bopen\b/i.test(x.status) && !/clos/i.test(x.status);
+  drawRuns(runsEl, x, r);
+  fill('r-report', `<div class="controls">${x.status ? `<span class="pill ${open ? 'good' : 'mute'}">${esc(x.status)}</span>` : ''}${x.updated ? `<span class="mute small">Updated ${esc(x.updated)}</span>` : ''}${x.via ? `<span class="mute small">via ${esc(x.via)}</span>` : ''}</div>
+    <div class="report-grid">${kv('Overnight', x.overnight)}${kv('24 hours', x.new24)}${kv('48 hours', x.new48)}${kv('7 days', x.new7d)}${kv('Base depth', x.base)}${kv('Summit depth', x.summit)}${kv('Season total', x.season)}
+    ${x.liftsOpen != null ? kv('Lifts open', `${x.liftsOpen}${x.liftsTotal ? ' / ' + x.liftsTotal : ''}`) : ''}${x.runsOpen != null ? kv('Runs open', `${x.runsOpen}${x.runsTotal ? ' / ' + x.runsTotal : ''}`) : ''}${kv('Surface', x.conditions)}</div>
+    ${x.comment ? `<h3>From the mountain</h3><p class="comment">${esc(x.comment.replace(/[ \t]{2,}/g, ' '))}</p>` : ''}<p class="bs-tease" id="r-bs-tease" hidden></p>`);
+  const tease = hm => {
+    const el = $('#r-bs-tease'), j = bsJudge(r, x, bsFacts(sn.value, hm));
+    if (!el || $('#main').dataset.resort !== r.id || j.score == null) return;
+    el.innerHTML = `BS meter: <b>${esc(BS_BANDS[j.band][1])}</b>, ${j.score} out of 100. <a href="#${esc(r.id)}-accuracy">See the receipts</a>`; el.hidden = false;
+  };
+  getHourlyModel(r).then(tease, () => tease(null));
+}
+// What has already piled up: the nearest gauge, and the season to date.
+async function tabSnowpack(el, r) {
+  el.innerHTML = `${hasSnotel(r) ? slot('r-snotel', 'Nearest SNOTEL station', 'USDA NRCS, observed') : ''}
+    ${slot('r-season', 'Season so far', 'Reanalysis via Open-Meteo' + (hasSnotel(r) ? ' · SNOTEL median' : ''))}`;
+  getSeason(r).then(x => fill('r-season', seasonHtml(x)), e => fill('r-season', errBox('Season history', e)));
+  if (!hasSnotel(r)) return;
+  const sn = await settle(getSnotel(r)), s = sn.value;
   fill('r-snotel', s ? `<div class="report-grid"><div class="kv"><span class="k">Snow depth</span><span class="v">${fmtIn(s.depth)}"</span></div><div class="kv"><span class="k">24h depth gain</span><span class="v">${fmtIn(s.new24)}"</span></div><div class="kv"><span class="k">Snow water</span><span class="v">${fmtIn(s.swe)}"</span></div><div class="kv"><span class="k">24h water gain</span><span class="v">${fmtIn(s.swe24)}"</span></div></div>
     <p class="mute small" style="margin:0">${esc(s.station.name)} (${esc(s.station.triplet)}), ${fmtFt(s.station.elev)} ft, ${s.station.km} km from the resort · reading ${esc(s.time)} local standard time · <a href="https://wcc.sc.egov.usda.gov/nwcc/site?sitenum=${esc(s.station.triplet.split(':')[0])}" target="_blank" rel="noopener">station page</a></p>
     ${s.daily.length ? `<div class="table-scroll" tabindex="0" role="region" aria-label="SNOTEL readings table, scrolls sideways"><table><thead><tr><th>Date</th>${s.daily.slice(-10).map(d => `<th>${esc(dayLabel(d.d).md)}</th>`).join('')}</tr></thead><tbody><tr><td>Depth</td>${s.daily.slice(-10).map(d => `<td>${fmtIn(d.depth)}"</td>`).join('')}</tr><tr><td>Water</td>${s.daily.slice(-10).map(d => `<td>${fmtIn(d.swe)}"</td>`).join('')}</tr></tbody></table></div>` : ''}`
     : sn.reason ? errBox('SNOTEL', sn.reason) : '<p class="empty">No SNOTEL station within 45 km.</p>');
+}
+
+// The resort's own trail map and grooming page. Each address was found in search, not guessed: leave a resort out until its page is known.
+const TRAIL_MAP = {
+  tamarack: 'https://tamarackidaho.com/the-mountain/maps', brundage: 'https://brundage.com/winter-maps/', 'bogus-basin': 'https://bogusbasin.org/your-mountain/maps-statistics/',
+  'sun-valley': 'https://www.sunvalley.com/the-mountain/maps-guides/?season=winter', schweitzer: 'https://www.schweitzer.com/mountain-info/maps', 'silver-mountain': 'https://silvermt.com/trail-map/',
+  'lookout-pass': 'https://skilookout.com/trail-map/', 'lost-trail': 'https://losttrail.com/trail-map/', pomerelle: 'https://www.pomerelle.com/trail-map', 'magic-mountain': 'https://magicmountainresort.com/trails/',
+  'kelly-canyon': 'https://kellycanyonresort.com/trail-map/', 'pebble-creek': 'https://pebblecreekskiarea.com/trail-map/', 'grand-targhee': 'https://www.grandtarghee.com/the-mountain/mountain-information/trail-maps',
+  'jackson-hole': 'https://www.jacksonhole.com/maps/mountain-winter', 'big-sky': 'https://www.bigskyresort.com/trail-maps', whitefish: 'https://skiwhitefish.com/trail-maps/',
+  snowbird: 'https://www.snowbird.com/the-mountain/maps/winter-trail-map/', brighton: 'https://www.brightonresort.com/trail-maps', 'snowbasin-resort': 'https://www.snowbasin.com/The-Mountain/Trail-Maps',
+  vail: 'https://www.vail.com/the-mountain/about-the-mountain/trail-map.aspx', steamboat: 'https://www.steamboat.com/the-mountain/trail-map', 'wolf-creek': 'https://wolfcreekski.com/area-maps/',
+  'mt-baker': 'https://www.mtbaker.us/the-mountain/trail-map/', crystal: 'https://www.crystalmountainresort.com/the-mountain/trail-maps', 'mt-bachelor': 'https://www.mtbachelor.com/the-mountain/maps/winter-lift-trail-map/',
+  palisades: 'https://www.palisadestahoe.com/mountain-information/trail-maps', mammoth: 'https://www.mammothmountain.com/on-the-mountain/winter-trail-map', taos: 'https://www.skitaos.com/mountain/lifts-trails',
+};
+const GROOMING = { 'bogus-basin': 'https://bogusbasin.org/your-mountain/trails-grooming/', 'pebble-creek': 'https://pebblecreekskiarea.com/trail-map/', 'wolf-creek': 'https://wolfcreekski.com/grooming-report-2/' };
+function tabTrailMap(el, r) {
+  const own = TRAIL_MAP[r.id], card = (url, title, text) => `<a class="mapcard" href="${esc(url)}" target="_blank" rel="noopener">${TRAILS}<span><b>${title} ${ICON.out}</b><span class="mute small">${text}</span></span></a>`;
+  el.innerHTML = `<div class="mapcards">${own ? card(own, `${esc(r.name)} trail map`, `The official map, on ${esc(host(own))}`) : r.site ? card(r.site, `${esc(r.name)}'s website`, `No direct trail map link yet. Look for it on ${esc(host(r.site))}`) : ''}
+    ${card(`https://openskimap.org/#14/${r.lat.toFixed(4)}/${r.lon.toFixed(4)}`, 'Runs and lifts on OpenSkiMap', 'A zoomable map drawn by volunteers, so check it against the resort')}</div>`;
 }
 
 // Season so far: daily snowfall since the season opened, from the ERA5/IFS reanalysis at summit height
