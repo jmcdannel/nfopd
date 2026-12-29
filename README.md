@@ -51,7 +51,7 @@ Forecasts for North American resorts are read at an upper-mountain point for eac
 
 Visitors turn alerts on under their favorites on the home page. There are no accounts: a signup is the browser's push address, its favorites, the threshold and the time zone, kept in Redis until alerts are turned off or the device stops accepting them.
 
-**Setup:** in the Vercel project, open **Storage**, add **Upstash for Redis** and connect it to the project, then redeploy. That sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`, the only settings needed; the keys that sign the pushes are made on first use and kept in the same database. Without a database the page doesn't offer alerts.
+**Setup:** in the Vercel project, open **Storage**, add **Redis** (Redis Cloud) or **Upstash for Redis**, connect it to the project, then redeploy. That sets `REDIS_URL`, or `KV_REST_API_URL` and `KV_REST_API_TOKEN`, the only settings needed; the keys that sign the pushes are made on first use and kept in the same database. Without a database the page doesn't offer alerts.
 
 - `api/push.js` takes signups. `api/alerts.js` is a private function that `vercel.json` runs every half hour; the rules are in `api/_alerts.js`.
 - A device is checked from 6:00 to 8:59 am its own time and gets at most one alert a day. Checking all morning catches resorts that post their report late.
