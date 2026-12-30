@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 
 const page = readFileSync(new URL('../nfopd.html', import.meta.url), 'utf8');
 const block = page.match(/\/\/ groom:pure-start\n([\s\S]*?)\/\/ groom:pure-end/)?.[1];
-const { runsFromTable, runsByLevel, runLevel, runsReportPal, runsJackson, runsLookout, runsSunValley } =
-  new Function(`${block}\nreturn { runsFromTable, runsByLevel, runLevel, runsReportPal, runsJackson, runsLookout, runsSunValley };`)();
+const { runsFromTable, runsByLevel, runLevel, runsReportPal, runsJackson, runsLookout, runsSunValley, runsMtnPowder, runsAspen, runsBrundage, runsTarghee } =
+  new Function(`${block}\nreturn { runsFromTable, runsByLevel, runLevel, runsReportPal, runsJackson, runsLookout, runsSunValley, runsMtnPowder, runsAspen, runsBrundage, runsTarghee };`)();
 
 const HEAD = ['Trail', 'Difficulty', 'Condition', 'Status'];
 
@@ -62,4 +62,31 @@ test('Sun Valley: rows with a trail status, not the key or the headings', () => 
   assert.deepEqual(runsSunValley([row('Bald Mountain', 'Trail Name', 'Status', '', ''), row('Bald Mountain', 'Bowl Lane', 'Trail Expected', 'Groomed'), row('Bald Mountain', 'Inhibition', 'Trail Closed', ''), row(null, 'Groomed', 'Snowmaking in Effect'), row(null)]),
     [{ name: 'Bowl Lane', level: 'Bald Mountain', groomed: true, open: true, status: 'Expected' }, { name: 'Inhibition', level: 'Bald Mountain', groomed: false, open: false }]);
   assert.equal(runsSunValley([row(null, 'Lift', 'Open')]), null);
+});
+test('MTNPowder: trails from every mountain area, by trail icon, without Nordic or uphill routes', () => {
+  const t = (Name, o = {}) => ({ Name, StatusEnglish: 'open', Status: 'Open', Difficulty: 'Intermediate', TrailIcon: 'BlueSquare', Grooming: 'No', Nordic: 'No', Touring: 'No', ...o });
+  assert.deepEqual(runsMtnPowder({ MountainAreas: [
+    { Name: 'Palisades Peak', Trails: [t("Bill's Boardwalk", { Grooming: 'Yes' }), t('Chute', { TrailIcon: 'DoubleBlackDiamond', Difficulty: 'Expert', StatusEnglish: 'closed' }), t('Loop', { Nordic: 'Yes' })] },
+    { Name: 'High Camp', Trails: [t('Skinny', { Touring: 'Yes' }), t('Odd Sign', { TrailIcon: 'Mystery', Difficulty: 'Very Difficult', StatusEnglish: 'expected' })] }, { Name: 'Empty' },
+  ] }), [
+    { name: "Bill's Boardwalk", level: 'Intermediate', groomed: true, open: true }, { name: 'Chute', level: 'Expert', groomed: false, open: false },
+    { name: 'Odd Sign', level: 'Advanced', groomed: false, open: true, status: 'Expected' },
+  ]);
+  assert.equal(runsMtnPowder({ MountainAreas: [{ Trails: [{ Name: 'A', Status: 'Open' }] }] }), null, 'no grooming in the feed');
+  assert.equal(runsMtnPowder({}), null);
+});
+test('Aspen: open and groomed flags from the grooming feed', () => {
+  assert.deepEqual(runsAspen({ areas: [{ trails: [{ name: 'Coffee Pot (Lower)', isOpen: true, isGroomed: true, difficulty: 'intermediate' }, { name: 'Uphill Route', isOpen: true, isGroomed: false }] }, { trails: [{ name: 'Rock Island', isOpen: false, isGroomed: false, difficulty: 'terrain-park' }] }, {}] }),
+    [{ name: 'Coffee Pot (Lower)', level: 'Intermediate', groomed: true, open: true }, { name: 'Rock Island', level: 'Terrain park', groomed: false, open: false }]);
+  assert.equal(runsAspen({}), null);
+});
+test('Brundage: groomed means open, on hold means not, and lifts are skipped', () => {
+  assert.deepEqual(runsBrundage([['North Lodge Lane', 'Green', 'Groomed This Morning'], ['North', 'Blue', '', 'Groomed Last Night'], ['Stair Step', 'Black', 'Open'], ['Terminator', 'Black', 'On Hold'], ['Bear Chair', '', 'Open']]), [
+    { name: 'North Lodge Lane', level: 'Beginner', groomed: true, open: true }, { name: 'North', level: 'Intermediate', groomed: true, open: true },
+    { name: 'Stair Step', level: 'Advanced', groomed: false, open: true }, { name: 'Terminator', level: 'Advanced', groomed: false, open: false, status: 'On hold' }]);
+  assert.equal(runsBrundage([]), null);
+});
+test('Grand Targhee: AM and PM grooming, blank means not groomed', () => {
+  assert.deepEqual(runsTarghee([['Rock Garden', 'Groomed (AM)', 'Open', 'Intermediate'], ['Bobcat', 'Closed', 'Expert'], ['Blackfoot', '9:00am - 3:30pm', 'Open']]),
+    [{ name: 'Rock Garden', level: 'Intermediate', groomed: true, open: true }, { name: 'Bobcat', level: 'Expert', groomed: false, open: false }]);
 });
