@@ -134,6 +134,7 @@ s.was { color: var(--dim); font-weight: 600; margin-right: 6px; text-decoration-
 /* sections */
 .sec { display: grid; gap: 14px; padding-top: 18px; border-top: 1px solid var(--rule); min-width: 0; }
 .sec > *, .body, .hero > * { min-width: 0; }
+.body > :is(.table-scroll, .report-grid, .pinmap, .pin-row, img) + p, .body > :is(p, .report-grid, .pinmap) + :is(.table-scroll, .pin-row) { margin-top: 12px !important; }
 .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
 .sec-head .src { margin-left: auto; font-size: 13px; color: var(--mute); }
 .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -192,7 +193,21 @@ select.plain { appearance: none; min-height: 44px; background: var(--night) url(
 .week tbody th small { display: block; font-size: 13px; font-weight: 400; color: var(--mute); }
 .week .big { font: 800 32px/1 var(--f-sign); color: var(--hot); } .week .big small { display: block; margin-top: 3px; font: 500 12px/1 var(--f-text); color: var(--mute); }
 .week .tot { font: 800 26px/1 var(--f-sign); }
-@media (max-width: 560px) { .stake-names b { font-size: 16px; } .stake-names span { font-size: 13px; } .week { min-width: 760px; } .week th:first-child { width: 124px; } .week tbody th { font-size: 15px; } .week th:nth-child(2) { width: 88px; } }
+@media (max-width: 560px) { .stake-names b { font-size: 16px; } .stake-names span { font-size: 13px; } }
+/* On a phone each resort becomes a card three lines tall (name and 24 hours, the seven days, the totals), so nothing hides off to the side. */
+@media (max-width: 560px) {
+  .week { display: block; min-width: 0; } .week thead, .week tbody { display: block; }
+  .week tr { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: center; gap: 0 2px; }
+  .week thead th { font-size: 13px; } .week thead th:is(:first-child, :nth-child(2), :nth-child(n+10)) { display: none; }
+  .week tbody tr { padding: 6px 0 10px; border-top: 1px solid var(--rule); }
+  .week tbody th:first-child { position: static; grid-column: 1 / 5; width: auto; } .week tbody th a { min-height: 48px; }
+  .week .big { grid-column: 5 / 8; text-align: right; white-space: normal; } .week .big small::before { content: "24 h · "; } .week .sq { min-height: 42px; font-size: 20px; }
+  .week .tot { grid-row: 3; padding-top: 8px; font-size: 21px; text-align: left; } .week .tot::before { content: attr(data-k); display: block; margin-bottom: 3px; font: 500 12px/1.1 var(--f-text); color: var(--mute); }
+  .week .tot:nth-child(10) { grid-column: 1 / 3; } .week .tot:nth-child(11) { grid-column: 3 / 6; text-align: center; } .week .tot:nth-child(12) { grid-column: 6 / 8; text-align: right; }
+  .ways, .ways thead, .ways tbody { display: block; } .ways tr { display: grid; grid-template-columns: minmax(0, 1fr) 84px 64px; align-items: center; border-bottom: 1px solid var(--rule); }
+  .ways th, .ways td { border: 0; } .ways th:last-child { display: none; } .ways td:last-child { grid-column: 1 / -1; padding-top: 0; white-space: normal; font-size: 14px; }
+  .sec-head .src { margin-left: 0; }
+}
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 40px 56px; align-items: start; }
 .two > * { min-width: 0; display: grid; gap: 16px; }
 .alert-band { background: var(--blaze); --mute: #0B1626; --bad: #5A0F00; --ice: #0B1626; }
@@ -289,7 +304,6 @@ select.plain { appearance: none; min-height: 44px; background: var(--night) url(
 /* Pinpoint map: the forecast point on terrain; a tap moves it. */
 .pinmap:focus-visible::after { content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; z-index: 1000; pointer-events: none; background: linear-gradient(var(--blaze), var(--blaze)) center / 2px 100% no-repeat, linear-gradient(var(--blaze), var(--blaze)) center / 100% 2px no-repeat; }
 .pin-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
-@media (pointer: coarse) { .leaflet-bar a { width: 44px; height: 44px; line-height: 42px; } }
 .pinmap { height: clamp(240px, 38vh, 360px); border-radius: 12px; border: 1px solid var(--rule); background: #DCE6EE; position: relative; z-index: 0; isolation: isolate; cursor: crosshair; }
 .mapbox { display: grid; gap: 10px; }
 .mapbox, .map-tools { min-width: 0; }
@@ -314,6 +328,7 @@ select.plain { appearance: none; min-height: 44px; background: var(--night) url(
 .leaflet-interactive { cursor: pointer; } .leaflet-grab { cursor: grab; } .leaflet-dragging .leaflet-grab { cursor: grabbing; }
 .leaflet-bar { border: 1px solid var(--rule-2); border-radius: 8px; overflow: hidden; }
 .leaflet-bar a { display: block; width: 34px; height: 34px; line-height: 32px; text-align: center; text-decoration: none; background: var(--night-2); color: var(--snow); font: 600 20px var(--f-text); }
+@media (pointer: coarse) { .leaflet-bar a { width: 44px; height: 44px; line-height: 42px; } }
 .leaflet-bar a + a { border-top: 1px solid var(--rule-2); } .leaflet-bar a:hover { background: var(--night-3); }
 .leaflet-control-attribution { background: rgba(255,255,255,.88); color: var(--dim); font-size: 11px; padding: 1px 8px; border-top-left-radius: 6px; }
 .leaflet-control-attribution a { color: var(--mute); }
@@ -326,6 +341,7 @@ select.plain { appearance: none; min-height: 44px; background: var(--night) url(
 #r-home .btn { border-color: transparent; }
 .asof { margin: 0; font-size: 14px; color: var(--mute); }
 .asof-warn { color: var(--lamp); font-weight: 600; }
+.meta a { padding-block: 6px; margin-block: -6px; }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--mute); font-size: 14px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Resort page: panels side by side. Swipe between them, or use the pill. Only the panel in view gives the page its height. */
@@ -365,6 +381,7 @@ select.plain { appearance: none; min-height: 44px; background: var(--night) url(
 .pillbar a:focus-visible { outline-color: #fff; outline-offset: -3px; border-radius: 30px; }
 .pillbar svg { width: 20px; height: 20px; flex: none; }
 @media (max-width: 820px) { .pillbar a { flex-direction: column; gap: 2px; min-height: 52px; min-width: 62px; padding: 0 9px; font-size: 12px; line-height: 1.2; } }
+@media (max-width: 430px) { .pillbar { gap: 0; padding: 5px; } .pillbar a { min-width: 46px; padding: 0 6px; } } /* all six in view on a phone */
 @media (prefers-reduced-motion: reduce) { .panel.fresh { animation: none; } .pillbar a { transition: none; } }
 body:has(.pillbar) > footer { padding-bottom: 110px; }
 /* Find a resort */
@@ -394,6 +411,7 @@ body:has(.pillbar) > footer { padding-bottom: 110px; }
 .found b { font: 700 24px/1.1 var(--f-sign); }
 .found .m { font-size: 15px; color: var(--mute); }
 .found .navy { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 64px; gap: 4px; padding: 6px; border-radius: 10px; max-width: 420px; }
+.found .m span { white-space: nowrap; }
 .found .navy .sq { min-height: 34px; font-size: 18px; border-radius: 4px; } .found .navy .tot { align-self: center; text-align: center; font: 800 22px/1 var(--f-sign); }
 .sec-head h3 { font-size: 22px; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none; }
@@ -2476,7 +2494,7 @@ function metaHtml(r) {
   const wx = isUS(r) ? ['weather.gov', `https://forecast.weather.gov/MapClick.php?lat=${r.flat}&lon=${r.flon}`] : isCA(r) ? ['weather.gc.ca', `https://weather.gc.ca/en/location/index.html?coords=${r.lat.toFixed(2)},${r.lon.toFixed(2)}`] : ['meteoblue', meteoblue(r)];
   if (r.spot) return `<span>${fmtLatLon(r.lat, r.lon)}</span><span>Elevation ${fmtFt(r.summit)} ft</span><a href="${esc(isUS(r) ? `https://forecast.weather.gov/MapClick.php?lat=${r.flat}&lon=${r.flon}` : meteoblue(r))}" target="_blank" rel="noopener">${isUS(r) ? 'weather.gov' : 'meteoblue'} ${ICON.out}</a>`;
   const where = isWorld(r) ? COUNTRY_NAME[r.country] || r.country : r.state;
-  return `<span>${esc(where)}${where === r.region ? '' : ' · ' + esc(r.region)}</span><span>Base ${fmtFt(r.base)} ft</span><span>Summit ${fmtFt(r.summit)} ft</span>${sizeText(r).map(t => `<span>${t}</span>`).join('')}${passesOf(r).length ? `<span>${passesOf(r).join(' and ')} Pass</span>` : ''}
+  return `<span>${esc(where)}${where === r.region ? '' : ' · ' + esc(r.region)}</span><span>Base ${fmtFt(r.base)}, summit ${fmtFt(r.summit)} ft</span>${sizeText(r).length ? `<span>${sizeText(r).join(', ')}</span>` : ''}${passesOf(r).length ? `<span>${passesOf(r).join(' and ')} Pass</span>` : ''}
     ${r.site ? `<a href="${esc(r.site)}" target="_blank" rel="noopener">Resort site ${ICON.out}</a>` : ''}<a href="${esc(wx[1])}" target="_blank" rel="noopener">${wx[0]} ${ICON.out}</a>`;
 }
 // ---------------------------------------------------------------- the stake hero (the pre-dawn read)
@@ -2716,9 +2734,9 @@ function drawWeek() {
   if (sort !== 'order') { const v = r => sort === 'p24' ? now24(r)?.v ?? -1 : f[r.id]?.n5 ?? -1; list = [...list].sort((a, b) => v(b) - v(a)); }
   if (!list.length) { el.innerHTML = scope === 'mine' ? '<p class="empty">Star a resort to see its week here.</p>' : scope === 'near' ? `<p class="empty">${Near.busy ? 'Finding you…' : esc(Near.err) || 'Share your location to see the resorts near you.'}</p>` : '<p class="loading">Loading forecasts</p>'; return; }
   const left = el.querySelector('.table-scroll')?.scrollLeft || 0;
-  el.innerHTML = `<div class="table-scroll" tabindex="0" role="region" aria-label="Snow by day, scrolls sideways"><table class="week"><thead><tr><th scope="col">Resort</th><th scope="col">24 h</th>${[0, 1, 2, 3, 4, 5, 6].map(i => `<th scope="col">${weekDay(i)}</th>`).join('')}<th scope="col">5 days</th><th scope="col">Days 6–10</th><th scope="col">Days 11–15</th></tr></thead><tbody>${list.map(r => {
+  el.innerHTML = `<div class="table-scroll" tabindex="0" role="region" aria-label="Snow by day"><table class="week"><thead><tr><th scope="col">Resort</th><th scope="col">24 h</th>${[0, 1, 2, 3, 4, 5, 6].map(i => `<th scope="col">${weekDay(i)}</th>`).join('')}<th scope="col">5 days</th><th scope="col">Days 6–10</th><th scope="col">Days 11–15</th></tr></thead><tbody>${list.map(r => {
     const x = f[r.id], n = now24(r), days = x ? x.days.slice(x.today, x.today + 7) : [];
-    return `<tr><th scope="row"><a href="#${esc(r.id)}">${r.id === state.favs[0] ? HOUSE : ''}<span>${esc(r.name)}<small>${fmtFt(r.summit)} ft</small></span></a></th><td class="big">${n?.v != null ? `${fmtIn(n.v)}"<small>${esc(n.short)}</small>` : '–'}</td>${[0, 1, 2, 3, 4, 5, 6].map(i => `<td>${sq(days[i])}</td>`).join('')}${['n5', 'n10', 'n15'].map(k => `<td class="tot">${x ? fmtIn(x[k]) + '"' : '–'}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>`;
+    return `<tr><th scope="row"><a href="#${esc(r.id)}">${r.id === state.favs[0] ? HOUSE : ''}<span>${esc(r.name)}<small>${fmtFt(r.summit)} ft</small></span></a></th><td class="big">${n?.v != null ? `${fmtIn(n.v)}"<small>${esc(n.short)}</small>` : '–'}</td>${[0, 1, 2, 3, 4, 5, 6].map(i => `<td>${sq(days[i])}</td>`).join('')}${['n5', 'n10', 'n15'].map(k => `<td class="tot" data-k="${{ n5: '5 days', n10: 'Days 6–10', n15: 'Days 11–15' }[k]}">${x ? fmtIn(x[k]) + '"' : '–'}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>`;
   el.firstChild.scrollLeft = left;
 }
 // The map: Leaflet with Esri's light gray basemap. In the desktop app, tiles come through curl like everything else.
@@ -3029,7 +3047,7 @@ async function tabSummary(el, r) {
     const rp = rep.value, sn = snotel.value, hm = hourly.value;
     tlNow = { v: rp?.new24 ?? sn?.new24 ?? hm?.summit?.p24 ?? null, src: rp?.new24 != null ? 'Resort snow report' : sn?.new24 != null ? `SNOTEL ${sn.station.name}` : hm ? 'Model estimate' : 'No reading yet' };
     drawTl();
-    fill('s-xcheck', `<div class="table-scroll" tabindex="0" role="region" aria-label="Snow cross-check table, scrolls sideways"><table><thead><tr><th>Source</th><th>New snow</th><th>Depth</th><th style="text-align:left">Details</th></tr></thead><tbody>
+    fill('s-xcheck', `<div class="table-scroll" tabindex="0" role="region" aria-label="Snow cross-check table"><table class="ways"><thead><tr><th>Source</th><th>New snow</th><th>Depth</th><th style="text-align:left">Details</th></tr></thead><tbody>
       <tr><td>Resort report</td><td>${rp?.new24 != null ? fmtIn(rp.new24) + '"' : '–'}</td><td>${rp?.base != null ? (typeof rp.base === 'string' ? esc(rp.base) : fmtIn(rp.base) + '"') : '–'}</td><td style="text-align:left" class="mute">${rp ? `${rp.updated ? 'Updated ' + esc(rp.updated) + ' · ' : ''}<a href="${esc(httpsUrl(reportFor(r)?.page) || r.site)}" target="_blank" rel="noopener">source</a>` : reportFor(r) ? errText(rep.reason) : 'No snow report is available for this resort'}</td></tr>
       <tr><td>SNOTEL, observed</td><td>${sn ? fmtIn(sn.new24) + '"' : '–'}</td><td>${sn?.depth != null ? fmtIn(sn.depth) + '"' : '–'}</td><td style="text-align:left" class="mute">${sn ? `${esc(sn.station.name)}, ${fmtFt(sn.station.elev)} ft, ${sn.station.km} km away · water +${fmtIn(sn.swe24)}"` : errText(snotel.reason) || 'No station within 45 km'}</td></tr>
       <tr><td>Model, ${isUS(r) ? 'HRRR/GFS' : 'GFS'}</td><td>${hm ? fmtIn(hm.summit.p24) + '"' : '–'}</td><td>${hm?.summit?.depth != null ? fmtIn(hm.summit.depth) + '"' : '–'}</td><td style="text-align:left" class="mute">${hm ? `Upper mountain · base ${fmtIn(hm.base.p24)}" · last 72h ${fmtIn(hm.summit.p72)}"` : errText(hourly.reason)}</td></tr>
@@ -3613,7 +3631,7 @@ function renderFind(main) {
       <div id="f-note" aria-live="polite"></div></div></section>
     <section class="band pale" id="f-more"${Find.adv ? '' : ' hidden'} aria-label="Filters"><div class="wrap find-adv">
       ${slide('dist', 'Distance', DIST, FMT.dist)}${slide('vert', 'Vertical drop', VERT, FMT.vert)}${slide('top', 'Summit elevation', TOP, FMT.top)}${slide('acres', 'Skiable acres', ACRES, FMT.acres)}${slide('lifts', 'Lifts', LIFTS, FMT.lifts)}${slide('snow', 'Snow, next 5 days', SNOW, FMT.snow)}
-      <div><button type="button" class="btn" id="f-reset">Clear filters</button></div></div></section>
+      <div class="controls"><button type="button" class="btn primary" id="f-show">Show resorts</button><button type="button" class="btn" id="f-reset">Clear filters</button></div></div></section>
     <section class="band"><div class="wrap find-out"><div><div class="controls" style="justify-content:space-between;margin-bottom:14px"><h2 id="f-count" aria-live="polite"></h2>
         <select class="plain" id="f-sort" aria-label="Sort by">${[['best', 'Best match'], ['near', 'Closest'], ['snow', 'Most snow, next 5 days'], ['vert', 'Biggest vertical'], ['acres', 'Most acres'], ['name', 'Name']].map(([v, l]) => `<option value="${v}"${Find.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <ul class="found" id="found"></ul></div>
@@ -3634,6 +3652,7 @@ function renderFind(main) {
   main.querySelector('.chips').onclick = e => { const b = e.target.closest('[data-area]'); if (!b) return; Find.area = Find.area === b.dataset.area ? '' : b.dataset.area; Find.limit = 30; drawFound(); };
   $('#f-area').onchange = e => { Find.area = e.target.value; Find.limit = 30; drawFound(); };
   $('#f-sort').onchange = e => { Find.sort = e.target.value; if (Find.sort === 'near' && !Find.place) goNear(false); else drawFound(); };
+  $('#f-show').onclick = () => scrollBy({ top: $('#f-count').getBoundingClientRect().top - $('.topbar').offsetHeight - 16, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   $('#f-reset').onclick = () => { setPass(''); Object.assign(Find, FIND0, { city: null, limit: 30 }); renderFindAgain(); };
   $('#f-note').onclick = e => { if (e.target.closest('[data-city]')) { Find.place = Find.city; if (!Find.dist) setSlide('dist', 100); drawFound(); } else if (e.target.closest('[data-unplace]')) { Find.place = null; setSlide('dist', 0); drawFound(); } };
   const renderFindAgain = () => { Find.map?.remove(); Find.map = null; renderFind(main); };
@@ -3662,9 +3681,9 @@ function drawFound() {
     state.pass ? passNote() : '',
     Find.acres || Find.lifts || Find.sort === 'acres' ? `Acres and lifts are for ${Object.keys(SIZE).length} areas in the US and Canada, from <a href="https://en.wikipedia.org/wiki/Comparison_of_North_American_ski_resorts" target="_blank" rel="noopener">Wikipedia</a>. Some are a few years old.` : '',
     snowy && !Find.area && !Find.place ? 'Snow is compared across the West. Pick a state or region to compare elsewhere.' : ''].filter(Boolean).join(' ');
-  $('#f-count').textContent = `${all.length.toLocaleString()} ${all.length === 1 ? 'resort' : 'resorts'}`;
+  $('#f-count').textContent = `${all.length.toLocaleString()} ${all.length === 1 ? 'resort' : 'resorts'}`; $('#f-show').textContent = `Show ${$('#f-count').textContent}`;
   el.innerHTML = list.map(({ r, d, vert }) => { const x = f[r.id];
-    return `<li><a href="#${esc(r.id)}"><span><b>${esc(r.name)}</b><br><span class="m">${esc(placeName(r))} · ${fmtFt(vert)} ft vertical · summit ${fmtFt(r.summit)} ft${sizeText(r).map(t => ' · ' + t).join('')}${passesOf(r).length ? ' · ' + passesOf(r).join(', ') : ''}${d != null ? ' · ' + esc(nearDist(d)) : ''}</span></span>${x ? `<span class="navy" aria-label="Next 5 days: ${fmtIn(x.n5)} inches">${x.days.slice(x.today, x.today + 5).map(sq).join('')}<span class="tot">${fmtIn(x.n5)}"</span></span>` : ''}</a>${starBtn(r)}</li>`; }).join('')
+    return `<li><a href="#${esc(r.id)}"><span><b>${esc(r.name)}</b><br><span class="m">${[placeName(r), `${fmtFt(vert)} ft vertical`, `summit ${fmtFt(r.summit)} ft`, ...sizeText(r), ...(passesOf(r).length ? [passesOf(r).join(', ')] : []), ...(d != null ? [nearDist(d)] : [])].map(t => `<span>${esc(t)}</span>`).join(' · ')}</span></span>${x ? `<span class="navy" aria-label="Next 5 days: ${fmtIn(x.n5)} inches">${x.days.slice(x.today, x.today + 5).map(sq).join('')}<span class="tot">${fmtIn(x.n5)}"</span></span>` : ''}</a>${starBtn(r)}</li>`; }).join('')
     + (all.length > list.length ? `<li style="display:block"><button type="button" class="btn" id="f-all">Show ${Math.min(60, all.length - list.length)} more</button></li>` : '') || `<li style="display:block" class="empty">${want.length && snowy ? 'Loading snow for these resorts.' : 'No resorts match. Try fewer filters.'}</li>`;
   const more = $('#f-all'); if (more) more.onclick = () => { Find.limit += 60; drawFound(); };
   if (!Find.map) return;
