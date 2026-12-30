@@ -40,9 +40,15 @@ function message(sub, byId, day) {
   };
 }
 
-// A report's snow numbers and its own timestamp, as one string. Null when there is too little to tell two reports apart.
-const mark = (r, v) => (v?.updated || v?.season != null ? JSON.stringify([r.id, ...['new24', 'overnight', 'new48', 'new7d', 'base', 'summit', 'season', 'updated'].map(k => v[k] ?? null)]) : null);
-const OLD = 18 * 36e5;
+// What tells one report from the next. The season total grows with every new inch, so with the 24-hour number it is enough;
+// the timestamp isn't used then, because many resorts update it without new snow. Null when there is too little to go by.
+function mark(r, v) {
+  if (v?.season >= v?.new24) return JSON.stringify([r.id, v.new24, v.season]);
+  return v?.updated ? JSON.stringify([r.id, ...['new24', 'overnight', 'new48', 'new7d', 'base', 'summit', 'updated'].map(k => v[k] ?? null)]) : null;
+}
+// A report first seen longer ago than this is from the day before. Late in the morning, at NOTE o'clock, reports are looked at
+// once more without alerting anyone, so one posted after the alerts ended is also known to be old the next day.
+const OLD = 17 * 36e5, NOTE = 11;
 
 // Runs fn over items, a few at a time.
 async function pool(items, size, fn) {
@@ -50,9 +56,19 @@ async function pool(items, size, fn) {
   await Promise.all(Array.from({ length: Math.min(size, queue.length) }, async () => { while (queue.length) await fn(queue.shift()); }));
 }
 
+// A resort's report, or null when it won't load or is left over from the day before.
+async function freshReport(r, { now, store, cached, read = r => { const a = reportFor(r); return a ? readReport(a) : null; }, log }) {
+  try {
+    const { value: v, stale } = await cached(`alert-report|${r.id}`, 600, async () => { const v = await read(r); return { new24: v?.new24 ?? null, mark: mark(r, v) }; });
+    if (stale || !(v.new24 > 0)) return null;
+    const seen = v.mark ? await store.firstSeen(v.mark, now).catch(e => { log(`report ${r.id}: ${e.message}`); return now; }) : now;
+    return now - seen > OLD ? null : v;
+  } catch (e) { log(`report ${r.id}: ${e.message}`); return null; }
+}
+
 // Models and reports for a set of resorts. A resort whose models fail is left out, so the next run tries it again.
-// A report that hasn't changed since the morning before is yesterday's snow, so its total is ignored.
-async function lookUp(ids, { now, store, computeNow, cached, read = r => { const a = reportFor(r); return a ? readReport(a) : null; }, log }) {
+async function lookUp(ids, { computeNow, ...o }) {
+  const { log } = o;
   const groups = {}, byId = {};
   for (const id of ids) { const r = RBYID[id]; if (r) (groups[setFor(r)] ??= []).push(r); }
   for (const [set, all] of Object.entries(groups)) for (let i = 0; i < all.length; i += 40) {
@@ -60,9 +76,7 @@ async function lookUp(ids, { now, store, computeNow, cached, read = r => { const
     try {
       const rows = await computeNow(q);
       await pool(list.map((r, k) => [r, rows[k]]), 6, async ([r, models]) => {
-        const report = await cached(`alert-report|${r.id}`, 600, async () => { const v = await read(r); return { new24: v?.new24 ?? null, mark: mark(r, v) }; }).then(h => (h.stale ? null : h.value), e => { log(`report ${r.id}: ${e.message}`); return null; });
-        const seen = report?.new24 > 0 && report.mark ? await store.firstSeen(report.mark, now).catch(e => { log(`report ${r.id}: ${e.message}`); return now; }) : now;
-        byId[r.id] = facts(now - seen > OLD ? null : report, models);
+        byId[r.id] = facts(await freshReport(r, o), models);
       });
     } catch (e) { log(`models ${set}: ${e.message}`); }
   }
@@ -70,10 +84,12 @@ async function lookUp(ids, { now, store, computeNow, cached, read = r => { const
 }
 
 async function run({ now = Date.now(), store, send, gone, log = console.error, ...sources }) {
-  const subs = (await store.allSubs()).filter(s => s.favs.length && due(s, now));
+  const all = (await store.allSubs()).filter(s => s.favs.length), subs = all.filter(s => due(s, now)), o = { ...sources, now, store, log };
+  const note = new Set(all.filter(s => localTime(now, s.tz).hour === NOTE).flatMap(s => s.favs));
+  await pool([...note].map(id => RBYID[id]).filter(Boolean), 6, r => freshReport(r, o));
   const count = { due: subs.length, sent: 0, removed: 0, failed: 0 };
   if (!subs.length) return count;
-  const byId = await lookUp(new Set(subs.flatMap(s => s.favs)), { ...sources, now, store, log });
+  const byId = await lookUp(new Set(subs.flatMap(s => s.favs)), o);
   await pool(subs, 20, async s => {
     const { day } = localTime(now, s.tz), msg = message(s, byId, day);
     try {
