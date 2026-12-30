@@ -335,7 +335,8 @@ select.plain { appearance: none; min-height: 44px; background: var(--night) url(
 .pager { position: relative; display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; min-height: 100vh; }
 .pager::-webkit-scrollbar { display: none; }
 .panel { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; padding: 0 var(--gutter-r) 40px var(--gutter); }
-.panel:not(.on) { height: 0; padding-block: 0; }
+/* A screen tall, not zero: Chrome ignores a zero-height panel as a landing spot for a quick flick, and snaps back. */
+.panel:not(.on) { height: 100vh; padding-block: 0; }
 .panel.fresh { animation: arrive .22s ease-out; }
 @keyframes arrive { from { opacity: 0; } }
 .pager.still .stake .fill, .pager.still .drift, .ghost * { animation: none !important; }
