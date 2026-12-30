@@ -626,9 +626,9 @@ dialog.sheet::backdrop { background: rgba(4,8,14,.7); }
   <button class="iconbtn textsize" id="textsize" type="button" aria-label="Text size" title="Text size"><span class="ts-glyph" aria-hidden="true"><small>A</small>A</span></button>
   <button class="iconbtn" id="refresh" type="button" aria-label="Refresh data" title="Refresh data"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.2h-3.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </header>
-<div class="banner" id="banner" hidden></div>
-<main id="main"></main>
+<div class="banner" id="banner" role="status" hidden></div>
 <div id="pills"></div>
+<main id="main"></main>
 <footer class="navy">
   <p>Forecasts: NOAA National Weather Service grid forecast, 7-day forecast, discussions, alerts and radar; NOAA NBM, HRRR and GFS plus ECMWF, GEM and ICON via Open-Meteo, with NOAA RRFS and ECMWF AIFS on trial (shown, not blended). Observations: USDA NRCS SNOTEL and NWS stations. Avalanche danger: avalanche.org centers. Snow reports and webcams come from each resort's own website, linked on its page.</p>
   <p>Model snowfall is worked out hour by hour from each model's liquid precipitation at the mountain's elevation. NWS snowfall is shown as issued. <a href="https://nfopd.vercel.app/methods" target="_blank" rel="noopener">How NFOPD calculates its forecasts</a>.</p>
@@ -1492,7 +1492,8 @@ const Net = {
 };
 async function fetchT(url, ms, init = {}) {
   const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
-  try { return await fetch(url, { ...init, signal: ac.signal }); } finally { clearTimeout(t); }
+  try { const r = await fetch(url, { ...init, signal: ac.signal }); setTimeout(() => ac.abort(), 2 * ms); return r; } // the body can stall too
+  finally { clearTimeout(t); }
 }
 
 // ---------------------------------------------------------------- cache & snapshot
@@ -1528,28 +1529,50 @@ function memo(key, ttl, fn) {
   }
   // On the website the shared server cache is the source of truth: keep browser copies briefly so everyone sees the same server copy.
   if (Net.mode === 'proxy' && ttl < DAY) ttl = Math.min(ttl, 5 * MIN);
-  const hit = MEM.get(key);
-  if (hit && Date.now() - hit.t < ttl) return Promise.resolve(hit.v);
+  const hit = MEM.get(key), fresh = e => e && e.t >= refreshedAt && Date.now() - e.t < ttl;
+  if (fresh(hit)) return Promise.resolve(hit.v);
   if (INFLIGHT.has(key)) return INFLIGHT.get(key);
+  let live = null;
   const p = (async () => {
     const saved = hit ? null : await Disk.get(key);
-    if (saved && Date.now() - saved.t < ttl) { MEM.set(key, saved); return saved.v; }
+    if (fresh(saved)) { MEM.set(key, saved); return saved.v; }
+    const old = [hit || saved].find(e => e && Date.now() - e.t < 3 * DAY);
+    live = (async () => { const v = await fn(), e = { t: Date.now(), v }; MEM.set(key, e); Disk.set(key, e); return v; })();
+    if (!old) return live;
     try {
-      const v = await fn(); const e = { t: Date.now(), v }; MEM.set(key, e); Disk.set(key, e); return v;
-    } catch (err) {
-      const old = hit || saved;
-      if (old && Date.now() - old.t < 3 * DAY) { staleNote(old.t); return old.v; }
-      throw err;
-    }
-  })().finally(() => INFLIGHT.delete(key));
+      const v = await Promise.race([live, sleep(SLOW).then(() => MEM)]); // MEM stands for "still waiting"
+      if (v !== MEM) return v;
+      staleNote(old.t, 'The connection is slow.'); arrivesLate(live); return old.v;
+    } catch { staleNote(old.t, "Couldn't reach the forecast servers."); return old.v; }
+  })();
   INFLIGHT.set(key, p);
+  const done = () => INFLIGHT.delete(key);
+  p.catch(() => {}).then(() => live).then(done, done);
   return p;
 }
-let staleShown = 0;
-function staleNote(t) {
+// On a slow connection a saved copy is shown after this long, while the request carries on.
+const SLOW = 6000;
+// Refresh asks for everything again but keeps the saved copies, in case there's no connection to replace them.
+let refreshedAt = 0, staleShown = 0;
+function staleNote(t, why) {
   if (t <= staleShown) return; staleShown = t;
   setStatus('snap', 'Some data from ' + ago(t));
-  if ($('#banner').hidden) banner(`<p>Couldn't reach the forecast servers. Showing data from ${esc(ago(t))}.</p>`); // the status label is hidden on phones
+  if ($('#banner').hidden) banner(`<p data-stale>${why} Showing data from ${esc(ago(t))}.</p>`); // the status label is hidden on phones
+}
+const late = { n: 0, got: false };
+function arrivesLate(live) {
+  late.n++;
+  live.then(() => { late.got = true; }, () => {}).then(() => {
+    if (--late.n || !late.got) return;
+    late.got = false;
+    if (!$('#banner').hidden && !$('#banner [data-stale]')) return;
+    banner('<p data-stale>Newer data has arrived.</p><button class="btn" type="button" id="show-new">Show it</button>');
+    $('#show-new').onclick = redraw;
+  });
+}
+function redraw() {
+  if ($('#banner [data-stale]')) { banner(''); setStatus('live', 'Live'); }
+  staleShown = 0; state.finderRegions = new Set(); FAV24.clear(); NOW24.clear(); delete $('#main').dataset.resort; route();
 }
 
 // ---------------------------------------------------------------- NOAA / NWS
@@ -2765,9 +2788,10 @@ function drawPinMap(r) {
   for (const x of RESORTS) {
     if (x.id === r.id || Math.abs(x.lat - r.lat) > 1.2 || Math.abs(x.lon - r.lon) > 1.8) continue;
     near.push(x);
-    L.circleMarker([x.lat, x.lon], { radius: 5, fillColor: '#FFFFFF', fillOpacity: 0.95, color: '#0B1626', weight: 1 })
+    const dot = L.circleMarker([x.lat, x.lon], { radius: 5, fillColor: '#FFFFFF', fillOpacity: 0.95, color: '#0B1626', weight: 1 })
       .bindTooltip(esc(x.name), { direction: 'top', offset: [0, -5] })
-      .on('click', e => { if (e.originalEvent) e.originalEvent._nfopdMarker = true; location.hash = x.id; }).addTo(map);
+      .on('click', e => { if (e.originalEvent) e.originalEvent._nfopdMarker = true; location.hash = x.id; }).addTo(map).getElement();
+    if (dot) { dot.setAttribute('role', 'link'); dot.setAttribute('aria-label', x.name); dot.setAttribute('tabindex', '0'); dot.onkeydown = e => { if (e.key === 'Enter') location.hash = x.id; }; }
   }
   L.circleMarker([r.flat, r.flon], { radius: 10, color: '#FF6A13', weight: 3, fillColor: '#FF6A13', fillOpacity: 0.25, interactive: false }).addTo(map);
   map.on('click', e => {
@@ -2993,13 +3017,18 @@ function reportIssue(what, msg) {
   if (reported.has(key) || !window.Sentry?.captureMessage) return;
   reported.add(key); window.Sentry.captureMessage(`${what} could not load: ${msg}`, 'warning');
 }
+// Browsers word a lost connection for developers, each in its own way.
+function plainError(e) {
+  const msg = String(e?.message || e);
+  return e?.name === 'AbortError' ? 'the connection was too slow' : /failed to fetch|load failed|networkerror|network error/i.test(msg) ? 'no connection' : msg;
+}
 function errBox(what, e) {
   const msg = String(e?.message || e);
   if (Net.mode !== 'snapshot') reportIssue(what, msg);
   if (/\b429\b/.test(msg)) return `<p class="err">${esc(what)} could not load: the weather-model service is limiting requests right now, and there's no saved copy for this yet. It usually clears within a few minutes; Refresh then.</p>`;
-  return `<p class="err">${esc(what)} could not load: ${esc(msg)}. ${Net.mode === 'snapshot' ? 'Live data loads in the installed desktop app.' : 'Use Refresh to try again.'}</p>`;
+  return `<p class="err">${esc(what)} could not load: ${esc(plainError(e))}. ${Net.mode === 'snapshot' ? 'Live data loads in the installed desktop app.' : 'Use Refresh to try again.'}</p>`;
 }
-const errText = reason => reason ? esc(reason.message || reason) : '';
+const errText = reason => reason ? esc(plainError(reason)) : '';
 function slot(id, title, src) { return `<section class="sec" id="${id}"><div class="sec-head"><h3>${esc(title)}</h3>${src ? `<span class="src">${src}</span>` : ''}</div><p class="loading">Loading</p></section>`; }
 function fill(id, html) {
   const el = $('#' + id); if (!el) return;
@@ -4172,7 +4201,7 @@ function applyTextSize() {
 }
 applyTextSize();
 $('#textsize').onclick = () => { textSize = (textSize + 1) % TEXT_SIZES.length; store.set('textSize', textSize); applyTextSize(); };
-$('#refresh').onclick = () => { if (Net.mode === 'snapshot') return; MEM.clear(); Disk.open().then(db => { try { db?.transaction('kv', 'readwrite').objectStore('kv').clear(); } catch { /* ignore */ } }).finally(() => { state.finderRegions = new Set(); FAV24.clear(); NOW24.clear(); delete $('#main').dataset.resort; route(); }); };
+$('#refresh').onclick = () => { if (Net.mode === 'snapshot') return; refreshedAt = Date.now(); redraw(); };
 window.addEventListener('hashchange', route);
 
 // The installed app's Dock icon: the NFOPD mark rendered to a 256 px PNG.
@@ -4225,7 +4254,10 @@ async function boot() {
   }
   // 2. Served with its proxy: serve.py on this computer, or the Vercel deployment.
   if (/^https?:$/.test(location.protocol)) {
-    try { const r = await fetchT('/proxy/health', 2500); if (r.ok && (await r.text()).trim() === 'ok') { Net.mode = 'proxy'; setStatus('live', /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'Live · local server' : 'Live'); route(); Alerts.start(); return; } } catch { /* no proxy here */ }
+    try { const r = await fetchT('/proxy/health', 2500); if (r.ok && (await r.text()).trim() === 'ok') { Net.mode = 'proxy'; setStatus('live', /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'Live · local server' : 'Live'); route(); Alerts.start(); return; } }
+    catch { // No answer. The website always has its proxy, so the connection is slow or gone: show what was saved.
+      if (document.querySelector('link[rel="manifest"]')) { Net.mode = 'proxy'; setStatus('live', 'Live'); route(); Alerts.start(); return; }
+    }
   }
   // 3. Any other browser: NOAA and model APIs allow cross-origin reads.
   try { const r = await fetchT('https://api.weather.gov/points/44.6710,-116.1230', 4000); if (r.ok) { Net.mode = 'browser'; setStatus('live', 'Live · browser'); banner('<p>Live forecasts on. Resort reports and some cams need the desktop app or the local server, because resort sites block cross-site reads.</p>'); route(); return; } } catch { /* blocked */ }
