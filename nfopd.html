@@ -1158,7 +1158,7 @@ const REPORTS = {
   } },
 };
 // server:end
-// Season passes, 2026-27, US and Canada only. Refresh every fall: resorts change passes. Checked Dec 29, 2026 against
+// Season passes, 2026-27, US and Canada only. Refresh every fall: resorts change passes. Checked Dec 30, 2026 against
 // zrankings.com (Epic), skiracing.com and megapass.info (Ikon) and indyskipass.com (Indy). Left out: Indy's "Allied" areas
 // (discounts, not days) and hills the catalog doesn't list. Some areas come with limited days or only on some pass levels.
 const PASSES = {
@@ -3687,7 +3687,7 @@ const inches = n => `${n} ${n === '1' ? 'inch' : 'inches'}`;
 const EXCUSES = {
   boss: {
     fresh: [n => `Can't make it in. Something came up. About ${inches(n)} of it.`, () => `Working remotely today. The signal's bad on the lift.`, () => `I've come down with something. So did the snow.`, () => `Moving our 9:00 to never. Happy to circle back in spring.`, n => `Out sick. Symptoms include ${inches(n)} of new snow.`],
-    ahead: [n => `I feel something coming on. Around ${inches(n)} of it.`, () => `Heads up: I'm going to be sick later this week.`, () => `Blocking my calendar. The mountains started it.`, () => `I have a prior commitment. It's still falling.`],
+    ahead: [n => `I feel something coming on. Around ${inches(n)} of it.`, () => `Heads up: I'm going to be sick later this week.`, () => `Blocking my calendar. The mountains started it.`, () => `I have a prior commitment. It just hasn't landed yet.`],
   },
   friends: {
     fresh: [() => `No friends on powder days. See you at lunch.`, () => `I'd wait for you, but I won't.`, () => `I saved you a seat. It's in the lodge.`, n => `I love you all. I love ${inches(n)} more.`, () => `If you can read this, you're already late.`],
@@ -3763,7 +3763,8 @@ function drawExcuse(c, { line, r, fact, date }) {
   // The facts.
   g.fillStyle = '#07345F'; g.font = `700 42px ${sign}`; g.fillText(fact.label.toUpperCase(), 72, 700);
   g.fillStyle = ink; g.font = `800 360px ${sign}`; g.fillText(fact.n, 62, 980); const nw = g.measureText(fact.n).width; g.font = `800 150px ${sign}`; g.fillText('"', 72 + nw, 830);
-  let ns = 78; do { ns -= 4; g.font = `800 ${ns}px ${sign}`; } while (g.measureText(r.name).width > 660 && ns > 40); g.fillText(r.name, 72, 1212);
+  let ns = 78; do { ns -= 4; g.font = `800 ${ns}px ${sign}`; } while (g.measureText(r.name).width > 740 && ns > 44);
+  let nm = r.name; while (g.measureText(nm).width > 740) nm = nm.replace(/…$/, '').slice(0, -1).trimEnd() + '…'; g.fillText(nm, 72, 1212);
   g.fillStyle = '#41566E'; g.font = `500 32px ${body}`; let src = `${fact.src} · ${date}`; while (g.measureText(src).width > 660 && src.length > 30) src = `${src.split(' · ')[0].slice(0, -2).trimEnd()}… · ${date}`.replace('……', '…'); g.fillText(src, 72, 1264);
   g.textAlign = 'right'; g.fillStyle = ink; g.font = `italic 800 60px ${sign}`; g.fillText('NFOPD', W - 72, 1212); g.fillStyle = '#41566E'; g.font = `500 28px ${body}`; g.fillText('nfopd.vercel.app', W - 72, 1264); g.textAlign = 'left';
 }
@@ -3779,12 +3780,19 @@ function guessWindow(days) {
   return w.length === 3 && w.every(d => d.v != null) && total >= 3 ? { from: w[0].key, to: w[2].key, keys: w.map(d => d.key), v: total } : null;
 }
 // New snow at the gauge: each day's gain in depth, added up. A day the snow settled counts as zero. depths: { 'YYYY-MM-DD': inches },
-// each an end-of-day reading, so the day before the window is needed too. Null when any reading is missing.
+// each an end-of-day reading, so the day before the window is needed too. Null when any reading is missing or can't be real:
+// a sensor that jumps 4 feet up or 2 feet down in a day is faulty, and must not settle a round.
 function gaugeGain(depths, from, to) {
   const next = k => new Date(Date.parse(k + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10), prev = k => new Date(Date.parse(k + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
   let s = 0;
-  for (let k = from; k <= to; k = next(k)) { const a = depths[prev(k)], b = depths[k]; if (a == null || b == null) return null; s += Math.max(0, b - a); }
+  for (let k = from; k <= to; k = next(k)) { const a = depths[prev(k)], b = depths[k]; if (a == null || b == null || b - a > 48 || a - b > 24) return null; s += Math.max(0, b - a); }
   return s;
+}
+// The Weather Service grid often stops partway through a day. A half-covered day would count as a low forecast, so only days
+// with every hour (23 on the day clocks change) are kept. keyOf: hour index -> day key.
+function wholeDays(snow, keyOf) {
+  const n = {}; snow.forEach((v, i) => { if (v != null) n[keyOf(i)] = (n[keyOf(i)] || 0) + 1; });
+  return snow.map((v, i) => n[keyOf(i)] >= 23 ? v : null);
 }
 // Who came closest: 'you', 'nfopd' or 'nws'; a tie for first lists everyone in it.
 function guessWinners(g) {
@@ -3793,14 +3801,16 @@ function guessWinners(g) {
 }
 // guess:pure-end
 const guesses = () => { const g = store.get('guesses', []); return Array.isArray(g) ? g : []; };
-const saveGuess = g => store.set('guesses', [...guesses().filter(x => !(x.id === g.id && x.from === g.from)), g].slice(-60));
+// One guess per gauge and storm: neighboring resorts can share a gauge, and one storm shouldn't count twice.
+const saveGuess = g => store.set('guesses', [...guesses().filter(x => !(x.st.triplet === g.st.triplet && x.from === g.from)), g].slice(-60));
 const WHO = { you: 'You', nfopd: 'NFOPD', nws: 'The Weather Service' };
 const dates = (a, b) => `${dayLabel(a).dow} ${dayLabel(a).md} to ${dayLabel(b).dow} ${dayLabel(b).md}`;
 // The forecast for the gauge itself, not the summit, so everyone is guessing the same spot.
 async function gaugeForecast(r) {
   const sn = await getSnotel(r); if (!sn) return null;
   const st = sn.station, at = { id: 'gauge:' + st.triplet, country: 'US', region: r.region, lat: st.lat, lon: st.lon, flat: st.lat, flon: st.lon, base: st.elev, summit: st.elev };
-  const [m, grid] = await Promise.all([getModels(at), getNwsGrid(at).catch(() => null)]);
+  let [m, grid] = await Promise.all([getModels(at), getNwsGrid(at).catch(() => null)]);
+  if (grid?.snow) { const keys = grid.snow.map((_, i) => dayKey(grid.t0 + i * H, grid.tz)); grid = { ...grid, snow: wholeDays(grid.snow, i => keys[i]) }; }
   return { st, tz: m.tz, days: buildDays(m, grid, 'summit').filter(d => !d.past) };
 }
 function guessResult(g) {
@@ -3819,7 +3829,7 @@ async function guessPanel(r) {
   let f; try { f = await gaugeForecast(r); } catch (e) { return fill('f-guess', errBox('The gauge forecast', e)); }
   const here = () => $('#main').dataset.resort === r.id && $('#f-guess'); if (!here()) return;
   if (!f) return fill('f-guess', '<p class="empty">There is no snow gauge close enough to settle a guess here.</p>');
-  const today = dayKey(Date.now(), f.tz), mine = guesses().filter(g => g.id === r.id), open = mine.find(g => g.got == null && !g.void && g.to >= today), last = mine.filter(g => g.got != null || g.void).sort((a, b) => b.from.localeCompare(a.from))[0];
+  const today = dayKey(Date.now(), f.tz), mine = guesses().filter(g => g.st.triplet === f.st.triplet), open = mine.find(g => g.got == null && !g.void && g.to >= today), last = mine.filter(g => g.got != null || g.void).sort((a, b) => b.from.localeCompare(a.from))[0];
   const wait = mine.find(g => g.got == null && !g.void && g.to < today);
   const tail = (wait ? `<p>Waiting for the ${esc(wait.st.name)} gauge to report ${esc(dates(wait.from, wait.to))}.</p>` : '') + (last ? guessResult(last) : '') + guessRecord();
   const w = guessWindow(f.days);
@@ -3878,13 +3888,13 @@ function drawGuessNote() {
 }
 
 // ---------------------------------------------------------------- your ski days: files from Slopes and Ski Tracks
-// Files are read on this device and never uploaded. Only the day's totals are kept: no route and no coordinates.
+// Files are read on this device and never uploaded. Only the day's totals and times are kept: no route and no coordinates.
 // tracks:pure-start
 function parseGpx(text) {
   const out = [];
-  for (const m of text.matchAll(/<(?:\w+:)?trkpt\b([^>]*)>([\s\S]*?)<\/(?:\w+:)?trkpt>/g)) {
+  for (const m of text.matchAll(/<(?:\w+:)?trkpt\b([^>]*[^>/])>([\s\S]*?)<\/(?:\w+:)?trkpt>/g)) {
     const at = k => +(m[1].match(new RegExp(`\\b${k}\\s*=\\s*["']([^"']+)["']`))?.[1] ?? NaN), in_ = k => m[2].match(new RegExp(`<(?:\\w+:)?${k}>\\s*([^<\\s]+)\\s*<`))?.[1];
-    const p = { t: Date.parse(in_('time') || ''), lat: at('lat'), lon: at('lon'), ele: +(in_('ele') ?? NaN) };
+    const time = in_('time') || '', p = { t: Date.parse(/T.*(Z|[+-]\d\d:?\d\d)$/i.test(time) ? time : time + 'Z'), lat: at('lat'), lon: at('lon'), ele: +(in_('ele') ?? NaN) };
     if ([p.t, p.lat, p.lon, p.ele].every(Number.isFinite)) out.push(p);
   }
   return out;
@@ -3920,7 +3930,9 @@ function splitDays(points) {
 // A descent of 45 m (150 ft) or more is a run.
 function rideStats(pts) {
   if (pts.length < 10) return null;
-  const e = pts.map((_, i) => { const w = pts.slice(Math.max(0, i - 2), i + 3); return w.reduce((s, p) => s + p.ele, 0) / w.length; });
+  // A lost GPS fix can write an altitude of 0 for a point or two. Those would read as huge runs, so they take their neighbors' height.
+  const near = i => pts.slice(Math.max(0, i - 2), i + 3).map(p => p.ele), ok = pts.map((p, i) => { const m = middle(near(i)); return Math.abs(p.ele - m) > 60 ? m : p.ele; });
+  const e = ok.map((_, i) => { const w = ok.slice(Math.max(0, i - 2), i + 3); return w.reduce((s, v) => s + v, 0) / w.length; });
   const turns = [e[0]]; let hi = e[0], lo = e[0], dir = 0;
   for (const x of e) {
     if (dir >= 0 && x > hi) hi = x; if (dir <= 0 && x < lo) lo = x;
@@ -3930,10 +3942,25 @@ function rideStats(pts) {
   if (dir) turns.push(dir > 0 ? hi : lo);
   let vert = 0, runs = 0;
   for (let i = 1; i < turns.length; i++) { const d = turns[i - 1] - turns[i]; if (d > 0) { vert += d; if (d >= 45) runs++; } }
-  const n = Math.min(120, e.length), prof = Array.from({ length: n }, (_, i) => Math.round(e[Math.round(i * (e.length - 1) / (n - 1))]));
-  return { vert: Math.round(vert * 3.28084), runs, mins: Math.round((pts[pts.length - 1].t - pts[0].t) / 6e4), prof };
+  return { vert: Math.round(vert * 3.28084), runs, mins: Math.round((pts[pts.length - 1].t - pts[0].t) / 6e4), prof: thin(e).map(Math.round), s: pts[0].t, e: pts[pts.length - 1].t };
 }
 const middle = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+const thin = a => { const n = Math.min(120, a.length); return Array.from({ length: n }, (_, i) => a[Math.round(i * (a.length - 1) / (n - 1))]); };
+// Adds one file's day to the list. A morning and an afternoon file add up to one day; the same recording again (its times
+// overlap) replaces the earlier copy.
+function addDay(list, g) {
+  const { s, e, ...day } = g, was = list.find(d => d.day === g.day && (d.near || [d.id]).includes(g.id)), rest = list.filter(d => d !== was);
+  const parts = [...(was?.parts || []).filter(p => p.e <= s || p.s >= e), { s, e, vert: g.vert, runs: g.runs, prof: g.prof }].sort((a, b) => a.s - b.s), sum = k => parts.reduce((t, p) => t + p[k], 0);
+  const all = { ...day, id: was?.id || g.id, vert: sum('vert'), runs: sum('runs'), mins: Math.round((parts[parts.length - 1].e - parts[0].s) / 6e4), prof: thin(parts.flatMap(p => p.prof)), parts };
+  return [...rest, all].sort((a, b) => b.day.localeCompare(a.day));
+}
+// New snow from hourly depths: the most the depth rose above the first reading. A one-hour jump of more than
+// 4 inches from the readings around it is a sensor glitch, and takes their value.
+function hourlyGain(v) {
+  if (v.length < 18) return null;
+  const m = v.map((x, i) => { const w = middle(v.slice(Math.max(0, Math.min(i - 1, v.length - 3)), Math.max(3, i + 2))); return Math.abs(x - w) > 4 ? w : x; });
+  return Math.max(0, Math.max(...m) - m[0]);
+}
 // tracks:pure-end
 // What a resort said each morning this device looked, so an imported day can show it. Resorts don't publish old reports.
 function logClaim(r, v) {
@@ -3963,27 +3990,26 @@ async function readTrack(file) {
 }
 // Snow in the 24 hours to 7 am that day: what the nearest gauge measured, and what NFOPD's blend of that time's model runs said the day before.
 async function getDaySnow(r, day) {
-  return memo(`daysnow:${r.id}:${day}`, 7 * DAY, async () => {
-    const eve = new Date(Date.parse(day + 'T12:00:00Z') - DAY).toISOString().slice(0, 10), sn = hasSnotel(r) ? await getSnotel(r).catch(() => null) : null, st = sn?.station;
-    const gauge = async () => {
-      if (!st) return null;
-      const j = await Net.json(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(st.triplet)}&elements=SNWD&duration=HOURLY&beginDate=${eve}%2007:00&endDate=${day}%2007:00`);
-      const v = (j[0]?.data?.[0]?.values || []).filter(x => x.value != null).map(x => x.value);
-      return v.length >= 18 ? Math.max(0, Math.max(...v) - v[0]) : null;
-    };
-    const said = async () => {
-      const back = Math.ceil((Date.now() - Date.parse(eve + 'T00:00:00Z')) / DAY) + 1; if (back > 92) return null; // the archive reads back 92 days
-      const om = Object.fromEntries(Object.entries(omFor(r)).filter(([, id]) => !MODELS[id]?.trial)), at = st || { lat: r.flat, lon: r.flon };
-      const h = (await Net.json(`https://previous-runs-api.open-meteo.com/v1/forecast?latitude=${at.lat}&longitude=${at.lon}&hourly=precipitation_previous_day1,temperature_2m_previous_day1&models=${Object.keys(om).join(',')}&past_days=${back}&forecast_days=1&timezone=auto&temperature_unit=fahrenheit&precipitation_unit=inch`)).hourly;
-      const idx = h.time.map((t, i) => t > `${eve}T07:00` && t <= `${day}T07:00` ? i : -1).filter(i => i >= 0), vals = {};
-      for (const [k, id] of Object.entries(om)) { const p = h['precipitation_previous_day1_' + k], t = h['temperature_2m_previous_day1_' + k]; if (p && t && idx.length === 24 && idx.every(i => p[i] != null && t[i] != null)) vals[id] = sum(idx.map(i => snowHour(p[i], t[i]))); }
-      return round(blendOf(vals)?.v, 1);
-    };
-    const [g, f] = await Promise.allSettled([gauge(), said()]);
-    if (g.status === 'rejected' && f.status === 'rejected') throw g.reason;
-    if (g.status === 'rejected' || f.status === 'rejected') return Promise.reject(g.reason || f.reason);
-    return { st: st ? { name: st.name, km: st.km } : null, got: g.value, said: f.value };
-  });
+  // Readings can arrive days late, so a recent day is looked up again soon and an older one is kept for a week.
+  const settled = Date.now() - Date.parse(day + 'T12:00:00Z') > 5 * DAY, keep = (k, fn) => memo(`${k}:${r.id}:${day}${settled ? '' : ':new'}`, settled ? 7 * DAY : H, fn);
+  const eve = new Date(Date.parse(day + 'T12:00:00Z') - DAY).toISOString().slice(0, 10), sn = hasSnotel(r) ? await getSnotel(r).catch(() => null) : null, st = sn?.station;
+  const gauge = async () => {
+    if (!st) return null;
+    const j = await Net.json(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(st.triplet)}&elements=SNWD&duration=HOURLY&beginDate=${eve}%2007:00&endDate=${day}%2007:00`);
+    const v = (j[0]?.data?.[0]?.values || []).filter(x => x.value != null).map(x => x.value);
+    return hourlyGain(v);
+  };
+  const said = async () => {
+    const back = Math.ceil((Date.now() - Date.parse(eve + 'T00:00:00Z')) / DAY) + 1; if (back > 92) return null; // the archive reads back 92 days
+    const om = Object.fromEntries(Object.entries(omFor(r)).filter(([, id]) => !MODELS[id]?.trial)), at = st || { lat: r.flat, lon: r.flon };
+    const h = (await Net.json(`https://previous-runs-api.open-meteo.com/v1/forecast?latitude=${at.lat}&longitude=${at.lon}&hourly=precipitation_previous_day1,temperature_2m_previous_day1&models=${Object.keys(om).join(',')}&past_days=${back}&forecast_days=1&timezone=auto&temperature_unit=fahrenheit&precipitation_unit=inch`)).hourly;
+    const idx = h.time.map((t, i) => t > `${eve}T07:00` && t <= `${day}T07:00` ? i : -1).filter(i => i >= 0), vals = {};
+    for (const [k, id] of Object.entries(om)) { const p = h['precipitation_previous_day1_' + k], t = h['temperature_2m_previous_day1_' + k]; if (p && t && idx.length === 24 && idx.every(i => p[i] != null && t[i] != null)) vals[id] = sum(idx.map(i => snowHour(p[i], t[i]))); }
+    return round(blendOf(vals)?.v, 1);
+  };
+  const [g, f] = await Promise.allSettled([keep('daygauge', gauge), keep('daysaid', said)]);
+  if (g.status === 'rejected' && f.status === 'rejected') throw g.reason;
+  return { st: st ? { name: st.name, km: st.km } : null, got: g.value, said: f.value, err: g.reason || f.reason };
 }
 function profSvg(p) {
   const lo = Math.min(...p), hi = Math.max(...p), pt = p.map((v, i) => `${(i * 300 / (p.length - 1)).toFixed(1)} ${(80 - 66 * (v - lo) / Math.max(1, hi - lo)).toFixed(1)}`);
@@ -3992,15 +4018,16 @@ function profSvg(p) {
 function renderTracks(main) {
   main.innerHTML = `<section class="sky band"><div class="wrap" style="gap:16px"><h1 class="hero-title">Your ski days</h1><p class="hero-sub">Add a day from Slopes or Ski Tracks and see it next to the snow that fell, and what NFOPD said the day before.</p>
       <div class="drop" id="drop"><input type="file" id="t-file" class="sr-only" multiple tabindex="-1" aria-hidden="true"><button type="button" class="btn primary" id="t-add">Add ski days</button>
-        <p class="small">Choose GPX files, or Ski Tracks' own SKIZ files. They're read on this device and never uploaded. Only the totals are kept, not where you went.</p><div id="t-say" role="status"></div></div>
+        <p class="small">Choose GPX files, or Ski Tracks' own SKIZ files. They're read on this device and never uploaded. Only the totals and start and end times are kept, not where you went.</p><div id="t-say" role="status"></div></div>
       <details><summary><b>How to get the file</b></summary><p><b>Slopes:</b> open the recording in your Logbook, tap the three dots, then Export As, then GPX. Pick Active Time if it asks.</p><p><b>Ski Tracks:</b> open the day in History, tap Share, then choose GPX or SKIZ. GPX may need the paid version.</p></details></div></section>
     <section class="band"><div class="wrap" id="t-days"></div></section>`;
   const inp = $('#t-file'), drop = $('#drop'), add = async files => {
-    const say = $('#t-say'), bad = []; let n = 0; say.innerHTML = '<p class="loading">Reading</p>';
+    const say = $('#t-say'), bad = [], added = new Set(); say.innerHTML = '<p class="loading">Reading</p>';
     for (const f of files) {
-      try { const got = await readTrack(f); store.set('days', [...skiDays().filter(d => !got.some(g => g.day === d.day && (d.near || [d.id]).includes(g.id))), ...got].sort((a, b) => b.day.localeCompare(a.day))); n += got.length; }
+      try { const got = await readTrack(f); store.set('days', got.reduce(addDay, skiDays())); got.forEach(g => added.add(g.day + g.id)); }
       catch (e) { bad.push(`${f.name} ${e.message || e}.`); }
     }
+    const n = added.size;
     if (say.isConnected) { say.innerHTML = `${n ? `<p><b>Added ${n} ${n === 1 ? 'day' : 'days'}.</b></p>` : ''}${bad.map(b => `<p class="err">${esc(b)}</p>`).join('')}`; drawDays(); }
   };
   $('#t-add').onclick = () => inp.click();
@@ -4027,7 +4054,7 @@ function drawDays() {
   (async () => { for (const box of boxes) { // one at a time: the gauge service refuses bursts
     if (!box.isConnected) return;
     const d = list[+box.dataset.day], r = RBYID[d.id], claim = claims[d.id + '|' + d.day];
-    let x = null, err = ''; try { x = await getDaySnow(r, d.day); } catch (e) { err = errText(e); }
+    let x = null, err = ''; try { x = await getDaySnow(r, d.day); if (x.err) err = errText(x.err); } catch (e) { err = errText(e); }
     const rows = [[x?.st ? `Measured at the ${esc(x.st.name)} gauge` : null, x?.got], ['NFOPD, the day before', x?.said], ["The resort's report", claim]].filter(([k, v]) => k && v != null);
     box.innerHTML = (rows.length ? `<p><b>New snow, 24 hours to 7 am</b></p><dl class="day-snow">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${fmtIn(v)}"</dd>`).join('')}</dl>` : '') + (err ? `<p>${err}</p>` : rows.length ? '' : '<p class="empty">No snow records for that morning.</p>');
   } })();

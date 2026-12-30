@@ -7,8 +7,8 @@ import { deflateRawSync } from 'node:zlib';
 const page = readFileSync(new URL('../nfopd.html', import.meta.url), 'utf8');
 const pure = (name, out) => new Function(`${page.match(new RegExp(`// ${name}:pure-start\\n([\\s\\S]*?)// ${name}:pure-end`))[1]}\nreturn { ${out} };`)();
 const { EXCUSES, excuseLine } = pure('excuse', 'EXCUSES, excuseLine');
-const { guessWindow, gaugeGain, guessWinners } = pure('guess', 'guessWindow, gaugeGain, guessWinners');
-const { parseGpx, parseNodes, unzip, splitDays, rideStats } = pure('tracks', 'parseGpx, parseNodes, unzip, splitDays, rideStats');
+const { guessWindow, gaugeGain, guessWinners, wholeDays } = pure('guess', 'guessWindow, gaugeGain, guessWinners, wholeDays');
+const { parseGpx, parseNodes, unzip, splitDays, rideStats, addDay, hourlyGain } = pure('tracks', 'parseGpx, parseNodes, unzip, splitDays, rideStats, addDay, hourlyGain');
 
 test('every excuse reads as a sentence, and the list wraps both ways', () => {
   for (const [who, kinds] of Object.entries(EXCUSES)) for (const [kind, list] of Object.entries(kinds)) {
@@ -81,4 +81,45 @@ test('every resort on a pass list is in the catalog, once', async () => {
     assert.deepEqual(ids.filter(i => !known.has(i)), [], k);
     assert.equal(new Set(ids).size, ids.length, k);
   }
+});
+
+test('a faulty gauge reading never settles a round', () => {
+  const g = v => gaugeGain(Object.fromEntries(v.map((x, i) => [`2027-01-0${i + 1}`, x])), '2027-01-02', '2027-01-04');
+  assert.equal(g([40, 0, 46, 48]), null, 'dropped out for a day');
+  assert.equal(g([40, 255, 46, 48]), null, 'spiked for a day');
+  assert.equal(g([40, 72, 60, 61]), 33, 'a huge but real storm');
+});
+test('a day the Weather Service only half covers is left out', () => {
+  const day = i => i < 24 ? 'a' : i < 47 ? 'b' : 'c', snow = Array.from({ length: 60 }, () => 0.1);
+  const out = wholeDays(snow, day);
+  assert.equal(out.filter((v, i) => v != null && day(i) === 'a').length, 24);
+  assert.equal(out.filter((v, i) => v != null && day(i) === 'b').length, 23, 'the short day when clocks change');
+  assert.ok(out.every((v, i) => day(i) !== 'c' || v == null));
+});
+test('GPX oddities: an empty point keeps to itself, and a time without a zone is UTC', () => {
+  const got = parseGpx('<trkpt lat="1" lon="1"/><trkpt lat="45" lon="-116"><ele>1700</ele><time>2027-01-03T17:00:00</time></trkpt>');
+  assert.deepEqual(got, [{ t: T0, lat: 45, lon: -116, ele: 1700 }]);
+});
+test('a lost GPS fix is not a run', () => {
+  const clean = rideStats(laps(2)), pts = laps(2); for (const i of [30, 31, 150]) pts[i] = { ...pts[i], ele: 0 };
+  const s = rideStats(pts);
+  assert.equal(s.runs, 2);
+  assert.ok(Math.abs(s.vert - clean.vert) < 100, `${s.vert} against ${clean.vert}`);
+});
+test('two files from one day add up, and the same file twice does not', () => {
+  const file = (from, runs) => ({ id: 'brundage', near: ['brundage', 'little-ski-hill'], day: '2027-01-03', vert: runs * 1000, runs, mins: 60, prof: [1, 5, 1], s: T0 + from * 36e5, e: T0 + (from + 1) * 36e5 });
+  let d = [file(0, 4), file(3, 5)].reduce(addDay, []);
+  assert.deepEqual([d.length, d[0].runs, d[0].vert, d[0].mins], [1, 9, 9000, 240]);
+  d = addDay(d, file(3, 5));
+  assert.deepEqual([d.length, d[0].runs], [1, 9]);
+  assert.equal(addDay([{ ...d[0], id: 'little-ski-hill' }], file(3, 5))[0].id, 'little-ski-hill', 'keeps the resort they picked');
+  const old = { id: 'brundage', near: ['brundage'], day: '2027-01-03', vert: 1, runs: 1, mins: 1, prof: [1, 2] };
+  assert.equal(addDay([old], file(0, 4))[0].runs, 4, 'a day saved before parts existed is replaced');
+});
+test('hourly snow ignores a one-hour spike', () => {
+  const v = Array.from({ length: 24 }, (_, i) => 40 + Math.floor(i / 4));
+  assert.equal(hourlyGain(v), 5);
+  assert.equal(hourlyGain(v.map((x, i) => i === 10 ? 200 : x)), 5);
+  assert.equal(hourlyGain([...v.slice(0, 23), 46]), 6, 'real snow in the last hour counts');
+  assert.equal(hourlyGain(v.slice(0, 10)), null);
 });
