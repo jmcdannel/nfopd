@@ -5,6 +5,7 @@
 //   <prefix>:subs          hash: id -> { sub: { endpoint, keys }, favs, min, tz }
 //   <prefix>:vapid         the key pair that signs this site's pushes, made on first use
 //   <prefix>:sent:<day>:<id>   set once a device has had its alert for that day; expires after two days
+//   <prefix>:report:<hash>     when a resort's snow report was first seen, so yesterday's isn't taken for today's
 // The prefix holds the Vercel environment, so a preview deployment never messages the live site's subscribers.
 const crypto = require('crypto');
 
@@ -59,6 +60,13 @@ async function allSubs() {
 const claim = async (day, id) => await redis('SET', key(`sent:${day}:${id}`), 1, 'NX', 'EX', 172800) === 'OK';
 const release = (day, id) => redis('DEL', key(`sent:${day}:${id}`));
 
+// When this exact snow report was first seen, in ms.
+async function firstSeen(report, now) {
+  const k = key(`report:${idOf(report)}`);
+  await redis('SET', k, now, 'NX', 'EX', 30 * 86400);
+  return +(await redis('GET', k));
+}
+
 let vapid = null;
 async function vapidKeys() {
   if (vapid) return vapid;
@@ -71,4 +79,4 @@ async function vapidKeys() {
   return (vapid = JSON.parse(saved));
 }
 
-module.exports = { configured, idOf, getSub, saveSub, dropSub, countSubs, allSubs, claim, release, vapidKeys, disconnect };
+module.exports = { configured, idOf, getSub, saveSub, dropSub, countSubs, allSubs, claim, release, firstSeen, vapidKeys, disconnect };

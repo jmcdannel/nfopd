@@ -142,6 +142,15 @@ test('the job: a report that will not load leaves the forecast to decide', async
   await run(sources({ read: async () => { throw new Error('500'); }, computeNow: async q => q.lat.map(() => ({ past: { gfs: 0 }, next: { gfs: 7 } })) }));
   assert.match(sent[0].body, /^Tamarack Resort: 7" expected/);
 });
+test("the job: yesterday's report, still up this morning, is not new snow", async () => {
+  reset(); await call('POST', signup()); sent = [];
+  const at = (h, v) => run(sources({ now: NOW + h * 36e5, read: async () => ({ new24: 8, ...v }) }));
+  const first = { season: 100, updated: 'Jan 10, 6:01 AM' };
+  assert.equal((await at(0, first)).sent, 1);
+  assert.equal((await at(24, first)).sent, 0);
+  assert.equal((await at(24.5, { season: 108, updated: 'Jan 11, 6:30 AM' })).sent, 1); // the new report arrives
+  assert.equal((await at(48, {})).sent, 1); // nothing to tell it apart by: believed
+});
 test('the job answers only the scheduler', async () => {
   const res = { statusCode: 200, end() {} };
   await require('../api/alerts.js')({ headers: {} }, res);
