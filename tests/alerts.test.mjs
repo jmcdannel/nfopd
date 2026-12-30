@@ -103,6 +103,8 @@ test('what the notification says', () => {
   assert.equal(two.title, 'Powder on the way');
   assert.equal(two.body, `${RBYID.schweitzer.name}: 11" expected in the next 24 hours\nTamarack Resort: 6" new`);
   assert.equal(two.url, '/#home');
+  const old = message({ favs: ['kelly-canyon-ski-resort', 'kelly-canyon'], min: 6 }, { 'kelly-canyon': { fell: 7, coming: 0 } }, 'd');
+  assert.deepEqual([old.body, old.url], ['Kelly Canyon: 7" new', '/#kelly-canyon'], 'a device signed up with an old id still hears, once');
 });
 test('last and next 24 hours come from the clock, in inches of snow', async t => {
   const now = Date.parse('2027-01-10T13:00:00Z'), time = Array.from({ length: 120 }, (_, i) => new Date(Date.parse('2027-01-08T00:00:00Z') + i * 36e5).toISOString().slice(0, 16));
