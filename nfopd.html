@@ -205,7 +205,19 @@ select.plain { appearance: none; min-height: 44px; background: var(--night) url(
 .hero-snow { transition: opacity 1.2s ease-out; }
 .hero-snow.done { opacity: 0; }
 @keyframes nf-fall { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 12% { opacity: var(--o); } 85% { opacity: var(--o); } 100% { transform: translate3d(var(--dx), var(--fall, 360px), 0); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .hero-snow { display: none; } }
+/* The ski hill behind the home headline. It keeps its shape at any width; only the far ridges stretch. */
+.hill { position: absolute; right: max(0px, (100% - 1440px) / 2); bottom: -2px; z-index: -1; height: min(100%, 640px); aspect-ratio: 760 / 620; overflow: visible; pointer-events: none; }
+.hero-track { fill: none; stroke: #3F8FCB; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: nf-draw 4s cubic-bezier(.4, .1, .3, 1) calc(.4s - var(--skip, 0s)) forwards; }
+.hero-skier { fill: var(--blaze); offset-distance: 0%; opacity: 0; animation: nf-ski 4s cubic-bezier(.4, .1, .3, 1) calc(.4s - var(--skip, 0s)) forwards; }
+.hero-skier.b { fill: var(--navy); } .hero-track.b, .hero-skier.b { animation-delay: calc(.85s - var(--skip, 0s)); }
+.played .hero-track { animation: none; stroke-dashoffset: 0; } .played .hero-skier { display: none; }
+@supports not (offset-path: path("M0 0")) { .hero-skier { display: none; } }
+@keyframes nf-draw { to { stroke-dashoffset: 0; } }
+@keyframes nf-ski { 0% { offset-distance: 0%; opacity: 1; } 92% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+/* On smaller screens the words need the sky, so the hill is smaller and its summit sits below them. */
+@media (max-width: 1200px) { .hill { height: 400px; right: -130px; } .hero-track { stroke-width: 3.5; } .hero-skier { r: 7px; } }
+@media (max-width: 620px) { .hill { height: 300px; right: -20px; } .hero-track { stroke-width: 4.5; } .hero-skier { r: 9px; } }
+@media (prefers-reduced-motion: reduce) { .hero-snow, .hero-skier { display: none; } .hero-track { animation: none; stroke-dashoffset: 0; } }
 .home-h { font-size: 26px; margin-top: 6px; }
 /* Hold space for content that arrives late, so the page doesn't jump (and the footer never flashes at the top). */
 #main { min-height: 100vh; }
@@ -525,6 +537,34 @@ dialog.viewer .vact a { color: #cfe3ff; }
 footer { color: var(--mute); font-size: 13px; padding-block: 20px 32px; padding-left: var(--gutter); padding-right: var(--gutter-r); border-top: 1px solid var(--rule); }
 footer p { max-width: 90ch; margin: 0 0 6px; }
 
+/* excuse card, Beat the Blend, ski days */
+.chips-k { align-self: center; font-weight: 600; margin-right: 2px; }
+.excuse { min-height: 48px; border: 2px solid var(--navy); border-radius: 24px; padding: 0 20px; background: none; color: var(--stake-ink); font-weight: 700; }
+.excuse:hover { background: #fff; } .hero .excuse { margin-top: 18px; }
+dialog.sheet { border: 0; padding: 20px; width: min(94vw, 760px); max-height: 92dvh; overflow: auto; border-radius: 20px; background: var(--night); color: var(--snow); }
+dialog.sheet::backdrop { background: rgba(4,8,14,.7); }
+.sheet-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; } .sheet-top h2 { font-size: 30px; font-weight: 800; }
+.xc { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.xc canvas { display: block; width: 100%; height: auto; border-radius: 12px; }
+.xc-side { display: grid; gap: 14px; justify-items: start; } .xc-side p { margin: 0; }
+@media (max-width: 600px) { .xc { grid-template-columns: minmax(0, 1fr); } .xc canvas { width: auto; max-width: 100%; max-height: 46dvh; margin: 0 auto; } }
+.guess { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 20px; align-items: end; max-width: 620px; }
+.guess-stake { height: 210px; border-radius: 12px; overflow: hidden; background: linear-gradient(180deg, var(--sky), var(--sky-2)); }
+.guess-stake .bigstake { width: 100%; height: 100%; } .guess-stake .drift, .guess-stake .stake .fill { animation: none; }
+.guess-in { display: grid; gap: 12px; justify-items: start; } .guess-in p { margin: 0; }
+.guess-in output { font: 800 64px/.9 var(--f-sign); } .guess-in input { width: 100%; height: 44px; margin: 0; accent-color: var(--blaze); }
+.guess-won { font: 800 26px/1.1 var(--f-sign); margin: 0; }
+.guess-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; }
+.drop { display: grid; gap: 12px; justify-items: start; padding: 22px; border: 2px dashed var(--rule-2); border-radius: 18px; background: #fff; }
+.drop.over { border-color: var(--blaze); } .drop p { margin: 0; }
+.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 32px 28px; margin: 0; padding: 0; list-style: none; }
+.days li { display: grid; gap: 12px; align-content: start; padding-top: 16px; border-top: 3px solid var(--snow); min-width: 0; }
+.days h3 { font-size: 28px; font-weight: 800; } .days h3 a { color: inherit; text-decoration: none; } .days h3 a:hover { text-decoration: underline; }
+.days p { margin: 0; } .days svg.prof { display: block; width: 100%; height: 90px; border-radius: 10px; background: linear-gradient(180deg, var(--sky), var(--sky-2)); }
+.day-nums { display: flex; flex-wrap: wrap; gap: 4px 22px; } .day-nums b { font: 800 30px/1 var(--f-sign); } .day-nums span { display: grid; font-size: 14px; color: var(--mute); } .day-nums b { color: var(--snow); }
+.day-snow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; margin: 0; } .day-snow dt { font-size: 15px; } .day-snow dd { margin: 0; text-align: right; font: 800 24px/1.1 var(--f-sign); }
+.day-foot { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; } .day-foot select.plain { max-width: 100%; min-width: 0; }
+
 /* signature motion: the snow settles onto the stake */
 .stake .fill { transform-origin: 50% 100%; animation: settle .9s cubic-bezier(.16,1,.3,1) both; }
 @keyframes settle { from { transform: scaleY(0.04); } to { transform: scaleY(1); } }
@@ -576,6 +616,7 @@ footer p { max-width: 90ch; margin: 0 0 6px; }
   <p><a href="/compare">How NFOPD compares with OpenSnow</a> · <a href="https://github.com/jmcdannel/nfopd" target="_blank" rel="noopener">Source on GitHub</a></p>
 </footer>
 <dialog class="viewer" id="viewer"><div class="vbar"><span id="vcap"></span><span class="vact"><a id="vyt" target="_blank" rel="noopener" hidden>Open on YouTube</a><button class="btn" type="button" id="vclose">Close</button></span></div><div id="vbody"></div></dialog>
+<dialog class="sheet" id="sheet" aria-labelledby="sheet-h"><div class="sheet-top"><h2 id="sheet-h"></h2><button class="btn" type="button" id="sheet-x">Close</button></div><div id="sheet-b"></div></dialog>
 
 <script type="application/json" id="pl-snapshot">{}</script>
 <!-- Ski area catalog: OpenSkiMap (openskimap.org), data from OpenStreetMap contributors, ODbL. -->
@@ -1117,6 +1158,17 @@ const REPORTS = {
   } },
 };
 // server:end
+// Season passes, 2026-27, US and Canada only. Refresh every fall: resorts change passes. Checked Dec 29, 2026 against
+// zrankings.com (Epic), skiracing.com and megapass.info (Ikon) and indyskipass.com (Indy). Left out: Indy's "Allied" areas
+// (discounts, not days) and hills the catalog doesn't list. Some areas come with limited days or only on some pass levels.
+const PASSES = {
+  epic: { name: 'Epic', ids: 'vail whistler-blackcomb park-city-mountain-resort beaver-creek-resort-arrowhead-mountain breckenridge-ski-resort kirkwood-mountain-resort crested-butte-mountain-resort stevens-pass keystone northstar-at-tahoe-resort heavenly-mountain-resort stowe-mountain-resort okemo-mountain wildcat-mountain hunter-mountain attitash-mountain-resort mount-snow mount-sunapee telluride-ski-area fernie-alpine-resort kicking-horse-resort nakiska kimberley-alpine-resort station-touristique-stoneham mont-sainte-anne'.split(' ') },
+  ikon: { name: 'Ikon', ids: 'aspen-snowmass aspen-highlands aspen-mountain buttermilk steamboat winter-park-resort copper-mountain arapahoe-basin eldora alyeska-resort palisades sierra-at-tahoe-ski-resort mammoth june-mountain snow-summit bear-mountain snow-valley-mountain-resort jackson-hole snowy-range big-sky sun-valley schweitzer tamarack crystal alpental summit-west three-summits mt-bachelor deer-valley-resort solitude-mountain-resort brighton alta snowbird snowbasin-resort taos stratton-mountain-resort stratton-mountain-resort-vt sugarbush-resort killington-resort pico-mountain-resort sunday-river sugarloaf loon-mountain-resort cranmore-mountain-resort jiminy-peak-resort blue-mountain-resort snowshoe-mountain banff-sunshine-village lake-louise-ski-area mt-norquay revelstoke-mountain-resort red-mountain-resort cypress-mountain grouse-mountain panorama-mountain-resort sun-peaks-resort silver-star-mountain-resort mont-tremblant-resort-station-mont-tremblant le-massif'.split(' ') },
+  indy: { name: 'Indy', ids: 'brundage tamarack silver-mountain lost-trail pomerelle soldier-mountain magic-mountain kelly-canyon kelly-canyon-ski-resort pebble-creek little-ski-hill 49-north-mountain-resort bluewood hurricane-ridge leavenworth-ski-hill loup-loup-ski-bowl white-pass-ski-area hoodoo-ski-area mt-hood-meadows-ski-resort bear-valley china-peak-mountain-resort dodge-ridge-ski-area donner-ski-ranch mountain-high mt-shasta-ski-park arctic-valley-ski-area eaglecrest-ski-area hilltop-ski-area mount-eyak-ski-area antelope-butte snow-king-mountain white-pine-resort montana-snowbowl red-lodge-mountain showdown beaver-mountain cherry-peak-ski-area eagle-point echo-mountain granby-ranch howelson-hill-ski-area loveland-basin-ski-area loveland-valley-ski-area powderhorn sunlight-mountain-resort terry-peak-ski-area black-mountain-of-maine mount-abram saddleback-mountain black-mountain cannon-mountain ragged-mountain-resort tenney-mountain-resort waterville-valley-resort bolton-valley-resort burke-mountain-resort jay-peak-resort magic-mountain-ski-area smugglers-notch-resort west-mountain-ski-resort blue-knob massanutten-resort apex-mountain-resort mt-baldy-family-ski-area big-white-ski-resort castle-mountain-resort fairmont-hot-springs hudson-bay-mountain manning-park-resort marble-mountain station-touristique-du-massif-du-sud mont-edouard mont-sutton mount-cain-alpine-park mount-washington-alpine-resort murray-ridge owl-s-head pass-powderkeg-ski phoenix-mountain sasquatch-mountain-resort shames-mountain'.split(' ') },
+};
+for (const p of Object.values(PASSES)) p.has = new Set(p.ids);
+const onPass = (r, k) => !k || !!PASSES[k]?.has.has(r.id);
+const passesOf = r => Object.values(PASSES).filter(p => p.has.has(r.id)).map(p => p.name);
 // Webcams: still images the resorts publish. `bust` adds a timestamp because those servers cache aggressively.
 const CAMS = {
   tamarack: { cams: [
@@ -2064,7 +2116,7 @@ function aggReader(id) {
 async function getReport(r) {
   const a = reportFor(r);
   if (!a) return null;
-  return memo('report:' + r.id, 20 * MIN, () => readReport(a));
+  return memo('report:' + r.id, 20 * MIN, () => readReport(a)).then(v => { logClaim(r, v); return v; });
 }
 // server:start
 // One fresh read of a resort's report, with no caching (checkReports needs to see failures, not old copies).
@@ -2284,7 +2336,7 @@ function wxIcon(text, day) {
 // ---------------------------------------------------------------- app state
 const SORTS = [['n24', 'Next 24h'], ['n5', 'Next 5 days'], ['n10', 'Days 6–10'], ['n15', 'Days 11–15'], ['p24', 'Last 24h'], ['p7', 'Last 7 days']];
 const state = { route: { view: 'home' }, region: store.get('region2', 'West'), rankLimit: 40, sort: store.get('sort', 'n5'), elev: store.get('elev', 'summit'),
-  favs: [], current: store.get('current', 'tamarack'), finder: null };
+  favs: [], current: store.get('current', 'tamarack'), finder: null, pass: PASSES[store.get('pass', '')] ? store.get('pass', '') : '' };
 if (!RBYID[state.current]) state.current = 'tamarack';
 { // Favorites: see initialFavs. "Returning" means this browser has saved any NFOPD setting before.
   let returning = false; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('pl:') && k !== 'pl:favs' && k !== 'pl:textSize') { returning = true; break; } } } catch { /* storage off */ }
@@ -2381,7 +2433,7 @@ async function ensureSpot(id) {
 function parseRoute() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (!h || h === 'home') return { view: 'home' };
-  if (h === 'find') return { view: 'find' };
+  if (h === 'find' || h === 'tracks') return { view: h };
   if (RBYID[h]) return { view: 'resort', id: h, tab: 'all' };
   for (const t of LINKS) if (h.endsWith('-' + t) && RBYID[h.slice(0, -t.length - 1)]) return { view: 'resort', id: h.slice(0, -t.length - 1), tab: PAGE_OF[t] || t, sec: PAGE_OF[t] && t };
   return { view: 'home' };
@@ -2401,6 +2453,7 @@ function route() {
   leaveResort();
   if (state.route.view === 'home') renderHome(main);
   else if (state.route.view === 'find') renderFind(main);
+  else if (state.route.view === 'tracks') renderTracks(main);
   else renderResort(main, RBYID[state.route.id], state.route.tab, state.route.sec);
   window.scrollTo(0, 0);
 }
@@ -2414,7 +2467,7 @@ function metaHtml(r) {
   const wx = isUS(r) ? ['weather.gov', `https://forecast.weather.gov/MapClick.php?lat=${r.flat}&lon=${r.flon}`] : isCA(r) ? ['weather.gc.ca', `https://weather.gc.ca/en/location/index.html?coords=${r.lat.toFixed(2)},${r.lon.toFixed(2)}`] : ['meteoblue', meteoblue(r)];
   if (r.spot) return `<span>${fmtLatLon(r.lat, r.lon)}</span><span>Elevation ${fmtFt(r.summit)} ft</span><a href="${esc(isUS(r) ? `https://forecast.weather.gov/MapClick.php?lat=${r.flat}&lon=${r.flon}` : meteoblue(r))}" target="_blank" rel="noopener">${isUS(r) ? 'weather.gov' : 'meteoblue'} ${ICON.out}</a>`;
   const where = isWorld(r) ? COUNTRY_NAME[r.country] || r.country : r.state;
-  return `<span>${esc(where)}${where === r.region ? '' : ' · ' + esc(r.region)}</span><span>Base ${fmtFt(r.base)} ft</span><span>Summit ${fmtFt(r.summit)} ft</span>
+  return `<span>${esc(where)}${where === r.region ? '' : ' · ' + esc(r.region)}</span><span>Base ${fmtFt(r.base)} ft</span><span>Summit ${fmtFt(r.summit)} ft</span>${passesOf(r).length ? `<span>${passesOf(r).join(' and ')} Pass</span>` : ''}
     ${r.site ? `<a href="${esc(r.site)}" target="_blank" rel="noopener">Resort site ${ICON.out}</a>` : ''}<a href="${esc(wx[1])}" target="_blank" rel="noopener">${wx[0]} ${ICON.out}</a>`;
 }
 // ---------------------------------------------------------------- the stake hero (the pre-dawn read)
@@ -2457,7 +2510,7 @@ async function renderHero(el, r, opts = {}) {
       <div class="hl-label">${head.label}</div>
       <div class="hl">${fmtIn(head.v)}<sup>"</sup></div>
       <p class="src">${esc(head.src)}${head.src.startsWith('Resort snow report') ? `${rp?.updated ? ` · updated ${esc(rp.updated)}` : ''}${rp?.via ? ` · via ${esc(rp.via)}` : ''}` : ''}</p>
-      <p class="call">${esc(call)}</p>
+      <p class="call">${esc(call)}</p>${fresh || n5?.v >= 1 ? excuseBtn(r) : ''}
     </div></div>`;
   more.innerHTML = `<div class="facts">${facts}</div>${strip ? `<div class="days5 navy" role="group" aria-label="Next five days in inches, NFOPD blend, with the range across models">${strip}</div>` : ''}`;
 }
@@ -2467,10 +2520,10 @@ async function renderHero(el, r, opts = {}) {
 const ABOUT = "Where it's snowing across North America and the world's big mountains, from NOAA, the models and the resorts themselves. Pick a resort for its full forecast, odds, snow report and cams.";
 function renderHome(main) {
   const regionOpts = [...Object.keys(GROUPS).map(g => [g, GROUP_LABEL[g]]), ...REGIONS.filter(g => RESORTS.some(r => r.region === g)).map(g => [g, '\u00a0\u00a0' + g])];
-  main.innerHTML = `<section class="home-hero sky">${PEAKS}<div class="hero-snow" aria-hidden="true"></div>
+  main.innerHTML = `<section class="home-hero sky${heroSkip() > 5 ? ' played' : ''}" style="--skip:${heroSkip().toFixed(2)}s">${skiHill()}<div class="hero-snow" aria-hidden="true"></div>
     <div class="wrap"><h1 class="hero-title" id="home-title">No Friends On Powder Days</h1><p class="hero-sub" id="home-sub">${ABOUT}</p><div class="hero-go" id="home-go"></div>
       <div class="stakes" id="stakes"></div></div></section>
-    <section class="under-stakes" aria-label="Favorites"><div class="wrap" style="gap:12px"><div class="stake-names" id="stake-names"></div><div id="near-note" aria-live="polite"></div></div></section>
+    <section class="under-stakes" aria-label="Favorites"><div class="wrap" style="gap:12px"><div class="stake-names" id="stake-names"></div><div id="near-note" aria-live="polite"></div><div id="guess-note" aria-live="polite"></div></div></section>
     <section class="band navy" id="home-week"><div class="wrap">
       <div class="week-head"><h2>Your week in snow</h2><div class="controls"><div class="seg" role="group" aria-label="Which resorts" id="week-scope"></div><div class="seg" role="group" aria-label="Order" id="week-sort"></div></div></div>
       <div id="week"><p class="loading">Loading forecasts</p></div>
@@ -2482,7 +2535,8 @@ function renderHome(main) {
         <div class="daily-pick" role="group" aria-label="Region" style="margin:0">${dailyChips()}</div>
         <div id="daily-body"><p class="loading">Loading</p></div></div>
       <div><h3 class="home-h" id="experts-h">From local forecasters</h3><div id="experts-body"><p class="loading">Loading</p></div>
-        <h3 class="home-h">Going somewhere new?</h3><p id="home-about" style="margin:0" hidden>${ABOUT}</p><div class="controls"><a class="btn primary" href="#find">Find a resort by name, city, state or map</a></div></div>
+        <h3 class="home-h">Going somewhere new?</h3><p id="home-about" style="margin:0" hidden>${ABOUT}</p><div class="controls"><a class="btn primary" href="#find">Find a resort by name, city, state or map</a></div>
+        <h3 class="home-h">Been skiing?</h3><p style="margin:0">Add a day from Slopes or Ski Tracks and see it next to the snow that fell.</p><div class="controls"><a class="btn" href="#tracks">Your ski days</a></div></div>
     </div></section>
     <section class="band pale"><div class="wrap"><h2>Where it's snowing</h2>
     <section class="mapbox" aria-label="Map of ski areas">
@@ -2495,12 +2549,14 @@ function renderHome(main) {
       <div class="controls">
         <div class="seg" role="group" aria-label="Rank by">${SORTS.map(([k, l]) => `<button type="button" data-sort="${k}" aria-pressed="${state.sort === k}">${l}</button>`).join('')}</div>
         <select class="plain" id="region" aria-label="Region">${regionOpts.map(([v, l]) => `<option value="${esc(v)}" ${state.region === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+        <select class="plain" id="rank-pass" aria-label="Season pass"><option value="">Any pass</option>${Object.entries(PASSES).map(([k, p]) => `<option value="${k}"${state.pass === k ? ' selected' : ''}>${p.name} Pass</option>`).join('')}</select>
       </div>
       <div id="rank"><p class="loading">Loading forecasts</p></div>
     </div></section>`;
   $('#week-scope').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.scope = b.dataset.v; if (state.scope === 'near' && !Near.loc) askPrecise(); drawWeek(); };
   $('#week-sort').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.weekSort = b.dataset.v; drawWeek(); };
   main.querySelector('.seg[aria-label="Rank by"]').onclick = e => { const b = e.target.closest('[data-sort]'); if (!b) return; state.sort = b.dataset.sort; store.set('sort', state.sort); main.querySelectorAll('[data-sort]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawRank(); };
+  $('#rank-pass').onchange = e => { setPass(e.target.value); state.rankLimit = 40; drawRank(); };
   $('#region').onchange = e => {
     state.region = e.target.value; store.set('region2', state.region); state.rankLimit = 40; drawWeek();
     drawRank(); fitMap(); loadRegions(regionList(state.region));
@@ -2508,7 +2564,7 @@ function renderHome(main) {
     if (dg && (DAILY.includes(state.region) || groupOf(dailyRegion()) !== state.region)) { store.set('dailyRegion', dg); const pick = $('.daily-pick'); if (pick) pick.innerHTML = dailyChips(); drawDaily(); }
   };
   main.querySelector('.daily-pick').onclick = e => { const b = e.target.closest('[data-daily]'); if (!b) return; store.set('dailyRegion', b.dataset.daily); drawDaily(); };
-  drawFavStrip(); initMap(); drawRank(); heroMotion();
+  drawFavStrip(); initMap(); drawRank(); heroMotion(); drawGuessNote(); settleGuesses();
   if (Net.mode !== 'starting') { loadRegions([...new Set([...state.favs.map(id => RBYID[id]?.region).filter(Boolean), ...regionList(state.region)])]); drawDaily(); }
 }
 // The Daily shows the last region picked (chips or the region menu), else your first favorite's region.
@@ -2554,7 +2610,34 @@ async function last24For(r) {
     : s?.new24 != null ? { v: s.new24, src: `SNOTEL ${s.station.name}`, short: 'SNOTEL' }
     : { v: h?.summit?.p24 ?? null, src: 'Model estimate', short: 'Model' };
 }
-// Hero motion: a little snow in the air for the first few seconds of a visit.
+// The home page's ski hill: a rocky summit, trees, and two skiers' tracks weaving
+// figure-8s down the untouched face. The tracks draw once per visit.
+let hillSvg = '';
+function skiHill() {
+  if (hillSvg) return hillSvg;
+  // The powder run's center line, top to bottom, and the same even turns in opposite phase on either side of it.
+  const cx = y => 424 - 30 * Math.sin((y - 86) / 484 * Math.PI * 1.15) - (y - 86) * 0.05, n = 220, turns = 5;
+  const line = sign => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, y = 86 + 484 * t, k = Math.min(1, t / 0.4), amp = 3 + 21 * k * k * (3 - 2 * k);
+    return `${i ? 'L' : 'M'}${(cx(y) + sign * amp * Math.sin(2 * Math.PI * turns * t)).toFixed(1)} ${y.toFixed(1)}`; }).join('');
+  const tracks = [1, -1].map((sign, i) => { const d = line(sign); return `<path class="hero-track${i ? ' b' : ''}" pathLength="1" d="${d}"/><circle class="hero-skier${i ? ' b' : ''}" r="5.500" style="offset-path:path('${d}')"/>`; }).join('');
+  // Trees stand either side of the powder face, never on it. Positions are fixed by a small repeatable shuffle, back row first.
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const west = y => 190 - (y - 330) * 0.6, east = y => 600 + (y - 330) * 0.6;
+  const stand = (left, right, from, count) => Array.from({ length: count }, () => { const y = from + (600 - from) * Math.sqrt(rnd()), a = left(y), b = right(y); return b > a ? [a + (b - a) * rnd(), y] : null; }).filter(Boolean);
+  const trees = [...stand(west, y => cx(y) - 42, 330, 80), ...stand(y => cx(y) + 42, east, 330, 90)].sort((a, b) => a[1] - b[1]);
+  const fir = ([x, y]) => { const h = 14 + (y - 300) * 0.055, w = h * 0.36; return `M${x.toFixed(1)} ${(y - h).toFixed(1)}l${w.toFixed(1)} ${h.toFixed(1)}h${(-2 * w).toFixed(1)}z`; };
+  const half = (list, k) => list.filter((_, i) => i % 2 === k).map(fir).join('');
+  return hillSvg = `<svg class="peaks" viewBox="0 0 1280 620" preserveAspectRatio="none" aria-hidden="true"><path d="M0 620V450L90 415L170 432L290 362L380 408L470 380L600 432L760 370L900 410L1010 340L1110 392L1200 350L1280 385V620Z" fill="#A5D5F5"/><path d="M0 620V505C200 450 380 520 620 488C860 450 1060 500 1280 470V620Z" fill="#C6E5FA"/></svg>
+    <svg class="hill" viewBox="0 0 760 620" aria-hidden="true">
+      <path d="M-170 620L-60 545L20 470L96 408L150 330L212 282L268 214L318 176L362 108L398 84L424 56L452 82L486 104L522 158L566 178L604 152L640 188L690 268L748 330L812 420L900 500L1010 620Z" fill="#F4FAFF"/>
+      <path d="M424 56L452 82L486 104L522 158L566 178L604 152L640 188L690 268L748 330L812 420L900 500L1010 620H700L660 520L690 440L628 372L640 300L580 262L560 214L520 226L496 168L458 140L446 98Z" fill="#CFE7F8"/>
+      <path d="M604 152L640 188L690 268L748 330L812 420L900 500L1010 620H800L764 500L730 430L700 350L656 296L640 232L612 200Z" fill="#A9D2EF"/>
+      <path d="M318 176L342 196L330 226L352 250L330 262L306 236L282 250L268 214ZM150 330L186 338L176 366L206 384L168 400L140 372L118 392L96 408Z" fill="#CFE7F8"/>
+      <path d="M362 108L376 118L370 140L384 154L366 160L352 136ZM470 118L484 128L490 152L478 148ZM540 180L556 186L560 206L546 200ZM598 172L612 184L608 202L596 192ZM252 240L268 246L262 268L246 262Z" fill="#6FA8D2"/>
+      <path d="${half(trees, 0)}" fill="#5E9CC8"/><path d="${half(trees, 1)}" fill="#4685B3"/>
+      ${tracks}</svg>`;
+}
+// Hero motion: a little snow in the air for the first few seconds of a visit, while the tracks are being laid.
 let heroWatch = null;
 function heroMotion() {
   heroWatch?.disconnect(); heroWatch = null;
@@ -2595,7 +2678,7 @@ function drawFavStrip() {
     const days = x ? x.days.slice(x.today, x.today + 5) : [], best = days.indexOf(Math.max(...days));
     $('#home-title').textContent = n?.v >= 1 ? `${home.name} got ${fmtIn(n.v)} ${fmtIn(n.v) === '1' ? 'inch' : 'inches'} in the last 24 hours` : x?.n5 >= 1 ? `${home.name} has ${fmtIn(x.n5)} ${fmtIn(x.n5) === '1' ? 'inch' : 'inches'} on the way` : x ? `No new snow at ${home.name} yet` : home.name;
     $('#home-sub').textContent = x ? (x.n5 >= 1 ? `${fmtIn(x.n5)}" expected over the next 5 days, with the most ${weekDay(best) === 'Today' ? 'today' : 'on ' + weekDay(best, 'long')}. ${n?.src ? `Last 24 hours: ${fmtIn(n.v)}", ${n.src}.` : ''}` : `Less than an inch expected over the next 5 days. ${x.n10 >= 1 ? `${fmtIn(x.n10)}" possible in days 6 to 10.` : ''}`) : 'Loading the forecast.';
-    $('#home-go').innerHTML = [['', 'Open ' + home.name], ['-report', 'Snow report'], ['-cams', 'Cams']].filter(([t]) => !home.spot || !t).map(([t, l]) => `<a href="#${esc(home.id)}${t}">${esc(l)}</a>`).join('');
+    $('#home-go').innerHTML = [['', 'Open ' + home.name], ['-report', 'Snow report'], ['-cams', 'Cams']].filter(([t]) => !home.spot || !t).map(([t, l]) => `<a href="#${esc(home.id)}${t}">${esc(l)}</a>`).join('') + (n?.v >= 1 || x?.n5 >= 1 ? excuseBtn(home) : '');
     $('#home-about').hidden = false;
   }
   el.hidden = $('#stake-names').hidden = !favs.length;
@@ -2745,16 +2828,17 @@ function drawMap() {
 function drawRank() {
   const f = state.finder || {}, el = $('#rank');
   if (!el) return;
-  const all = RESORTS.filter(r => inRegion(r, state.region) && f[r.id]).sort((a, b) => (f[b.id][state.sort] ?? 0) - (f[a.id][state.sort] ?? 0));
-  if (!all.length) return;
-  const list = all.slice(0, state.rankLimit), total = RESORTS.filter(r => inRegion(r, state.region)).length;
+  const here = RESORTS.filter(r => inRegion(r, state.region) && onPass(r, state.pass)), all = here.filter(r => f[r.id]).sort((a, b) => (f[b.id][state.sort] ?? 0) - (f[a.id][state.sort] ?? 0));
+  if (!here.length) { el.innerHTML = `<p class="empty">No ${PASSES[state.pass].name} areas here. Pass lists cover the US and Canada.</p>`; return; }
+  if (!all.length) { el.innerHTML = '<p class="loading">Loading forecasts</p>'; return; }
+  const list = all.slice(0, state.rankLimit), total = here.length;
   el.innerHTML = `<div class="rank-head" aria-hidden="true"><span></span><span>Resort</span><span>Last 24h</span><span>Next 5 days</span><span class="sp">By day</span><span class="x">6–10</span><span class="x">11–15</span></div>
     <ol class="rank">${list.map((r, i) => { const x = f[r.id], was = seenWas(r.id + ':f5', x.n5), d5 = x.days.slice(x.today, x.today + 5);
       return `<li><a class="rrow" href="#${r.id}"><span class="no">${i + 1}</span><span class="nm"><b>${esc(r.name)}</b><span>${esc(r.state)} · ${fmtFt(r.summit)} ft${isFav(r.id) ? ' · favorite' : ''}</span></span>
         <span class="c">${fmtIn(x.p24)}"</span><span class="c lead">${wasHtml(was)}${fmtIn(x.n5)}"</span>
         <span class="strip" aria-hidden="true">${d5.map(sq).join('')}</span>
         <span class="c x">${fmtIn(x.n10)}"</span><span class="c x">${fmtIn(x.n15)}"</span></a></li>`; }).join('')}</ol>
-    <div class="controls" style="margin-top:12px">${all.length > list.length ? `<button type="button" class="btn" id="rank-more">Show all ${all.length}</button>` : ''}<span class="mute small">${all.length} of ${total} areas loaded${all.length < total ? '; the rest are still loading' : ''}</span></div>`;
+    <div class="controls" style="margin-top:12px">${all.length > list.length ? `<button type="button" class="btn" id="rank-more">Show all ${all.length}</button>` : ''}<span class="mute small">${all.length} of ${total} areas loaded${all.length < total ? '; the rest are still loading' : ''}${state.pass ? '. ' + passNote() : ''}</span></div>`;
   const more = $('#rank-more'); if (more) more.onclick = () => { state.rankLimit = Infinity; drawRank(); };
 }
 // ---------------------------------------------------------------- Resort page
@@ -2956,7 +3040,8 @@ async function tabForecast(el, r) {
     <div class="report-grid wins" id="f-tiles"></div>
     ${slot('f-chart', 'Daily snowfall', 'NFOPD blend · thin lines show the model range')}
     ${slot('f-models', 'Model by model', `Inches · from each model's liquid, hour by hour at this elevation · NWS as issued · <a href="https://nfopd.vercel.app/methods" target="_blank" rel="noopener">methods</a>`)}
-`;
+    ${hasSnotel(r) && !r.spot ? slot('f-guess', 'Beat the Blend', 'Guess the next storm at the nearest snow gauge') : ''}`;
+  if ($('#f-guess')) guessPanel(r);
   $('#f-models').classList.add('navy', 'card');
   el.querySelector('.seg').onclick = e => { const b = e.target.closest('[data-elev]'); if (!b) return; state.elev = b.dataset.elev; store.set('elev', state.elev); tabForecast(el, r); };
   const gridP = settle(getGrid(r)), ensP = settle(getEnsemble(r));
@@ -3487,12 +3572,15 @@ const DIST = [0, 25, 50, 100, 200, 300, 500], VERT = [0, 500, 1000, 1500, 2000, 
 // A city's position, so "Boise" finds the resorts around it (Open-Meteo's free place search).
 const getCity = q => memo('city:' + plain(q), 30 * DAY, async () => ((await Net.json(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`)).results || [])
   .sort((a, b) => (b.population || 0) - (a.population || 0)).slice(0, 1).map(x => ({ lat: x.latitude, lon: x.longitude, label: [x.name, x.admin1 || x.country].filter(Boolean).join(', '), country: x.country_code }))[0] || null);
+// The pass is remembered on this device and shared by Find a resort and the ranked list.
+function setPass(k) { state.pass = k; store.set('pass', k); }
+const passNote = () => `Showing ${PASSES[state.pass].name} areas in the US and Canada for 2026-27. Some have limited days, so check your pass.`;
 function findList() {
   const words = plain(Find.q).split(/[\s,]+/).filter(Boolean), f = state.finder || {}, km1 = useMiles(Near.loc?.country, navigator.language) ? 1.609344 : 1, out = [];
   const [kind, area] = Find.area.split(':');
   for (const r of RESORTS) {
     if (kind === 'st' && (r.state !== area || isWorld(r))) continue;
-    if (kind === 're' && !inRegion(r, area)) continue;
+    if (kind === 're' && !inRegion(r, area) || !onPass(r, state.pass)) continue;
     const name = plain(r.name), hay = `${name} ${plain(placeName(r))} ${isWorld(r) ? '' : r.state.toLowerCase()} ${plain(r.region)}`;
     if (words.length && !Find.place && !words.every(w => w.length < 3 ? hay.split(/[^a-z0-9]+/).includes(w) : hay.includes(w))) continue;
     const vert = r.summit - r.base, n5 = f[r.id]?.n5, d = Find.place ? km(Find.place.lat, Find.place.lon, r.lat, r.lon) : null;
@@ -3512,6 +3600,7 @@ function renderFind(main) {
         <button type="button" class="btn" id="f-near">Near me</button><button type="button" class="btn" id="f-adv" aria-expanded="${Find.adv}" aria-controls="f-more">Filters</button></div>
       <div class="chips" role="group" aria-label="State">${chips.map(x => `<button type="button" data-area="st:${x}">${STATE_NAME[x]}</button>`).join('')}
         <select class="plain" id="f-area" aria-label="State, province or region"><option value="">Anywhere</option><optgroup label="States and provinces">${states.map(x => `<option value="st:${x}">${STATE_NAME[x]}</option>`).join('')}</optgroup><optgroup label="Regions">${[...Object.keys(GROUPS), ...REGIONS].map(g => `<option value="re:${esc(g)}">${esc(GROUP_LABEL[g] || g)}</option>`).join('')}</optgroup></select></div>
+      <div class="chips" role="group" aria-label="Season pass"><span class="chips-k">On my pass</span>${Object.entries(PASSES).map(([k, p]) => `<button type="button" data-pass="${k}">${p.name}</button>`).join('')}</div>
       <div id="f-note" aria-live="polite"></div></div></section>
     <section class="band pale" id="f-more"${Find.adv ? '' : ' hidden'} aria-label="Filters"><div class="wrap find-adv">
       ${slide('dist', 'Distance', DIST, FMT.dist)}${slide('vert', 'Vertical drop', VERT, FMT.vert)}${slide('top', 'Summit elevation', TOP, FMT.top)}${slide('snow', 'Snow, next 5 days', SNOW, FMT.snow)}
@@ -3532,10 +3621,11 @@ function renderFind(main) {
   $('#f-near').onclick = () => { if (Find.place?.near) { Find.place = null; setSlide('dist', 0); drawFound(); } else goNear(!Near.loc?.precise); };
   $('#f-adv').onclick = e => { Find.adv = !Find.adv; $('#f-more').hidden = !Find.adv; e.currentTarget.setAttribute('aria-expanded', Find.adv); };
   main.querySelectorAll('[data-slide]').forEach(i => { i.oninput = () => { const k = i.dataset.slide; setSlide(k, LISTS[k][+i.value]); Find.limit = 30; drawFound(); }; i.onchange = () => { if (i.dataset.slide === 'dist' && Find.dist && !Find.place) goNear(false); }; });
+  main.querySelector('[aria-label="Season pass"]').onclick = e => { const b = e.target.closest('[data-pass]'); if (b) { setPass(state.pass === b.dataset.pass ? '' : b.dataset.pass); Find.limit = 30; drawFound(); } };
   main.querySelector('.chips').onclick = e => { const b = e.target.closest('[data-area]'); if (!b) return; Find.area = Find.area === b.dataset.area ? '' : b.dataset.area; Find.limit = 30; drawFound(); };
   $('#f-area').onchange = e => { Find.area = e.target.value; Find.limit = 30; drawFound(); };
   $('#f-sort').onchange = e => { Find.sort = e.target.value; if (Find.sort === 'near' && !Find.place) goNear(false); else drawFound(); };
-  $('#f-reset').onclick = () => { Object.assign(Find, FIND0, { city: null, limit: 30 }); renderFindAgain(); };
+  $('#f-reset').onclick = () => { setPass(''); Object.assign(Find, FIND0, { city: null, limit: 30 }); renderFindAgain(); };
   $('#f-note').onclick = e => { if (e.target.closest('[data-city]')) { Find.place = Find.city; if (!Find.dist) setSlide('dist', 100); drawFound(); } else if (e.target.closest('[data-unplace]')) { Find.place = null; setSlide('dist', 0); drawFound(); } };
   const renderFindAgain = () => { Find.map?.remove(); Find.map = null; renderFind(main); };
   if (matchMedia('(pointer: fine)').matches) q.focus();
@@ -3552,6 +3642,7 @@ function drawFound() {
   const el = $('#found'); if (!el) return;
   const f = state.finder || {}, all = findList(), list = all.slice(0, Find.limit);
   document.querySelectorAll('[data-area]').forEach(b => b.setAttribute('aria-pressed', b.dataset.area === Find.area)); $('#f-area').value = Find.area;
+  document.querySelectorAll('[data-pass]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pass === state.pass));
   $('#f-near').setAttribute('aria-pressed', !!Find.place?.near); $('#f-near').textContent = Near.busy ? 'Finding you…' : 'Near me';
   // Snow comes a region at a time. Load what the list shows; a snow filter or sort needs the whole selection.
   const want = [...new Set((Find.snow || Find.sort === 'snow' ? RESORTS.filter(r => { const [k, a] = Find.area.split(':'); return Find.place ? all.some(x => x.r.region === r.region) : !a ? WEST.includes(r.region) : k === 'st' ? r.state === a && !isWorld(r) : inRegion(r, a); }) : list.map(x => x.r)).filter(r => !f[r.id]).map(r => r.region))];
@@ -3559,17 +3650,18 @@ function drawFound() {
   const snowy = Find.snow || Find.sort === 'snow';
   $('#f-note').innerHTML = [Near.err && !Find.place ? `<span class="err">${esc(Near.err)}</span>` : '',
     Find.place ? `Resorts near <b>${esc(Find.place.label)}</b>${Find.place.near && !Find.place.precise ? ' (approximate)' : ''}. <button type="button" class="linkbtn" data-unplace>Search everywhere</button>` : Find.city ? `<button type="button" class="linkbtn" data-city>Resorts near ${esc(Find.city.label)}</button>` : '',
+    state.pass ? passNote() : '',
     snowy && !Find.area && !Find.place ? 'Snow is compared across the West. Pick a state or region to compare elsewhere.' : ''].filter(Boolean).join(' ');
   $('#f-count').textContent = `${all.length.toLocaleString()} ${all.length === 1 ? 'resort' : 'resorts'}`;
   el.innerHTML = list.map(({ r, d, vert }) => { const x = f[r.id];
-    return `<li><a href="#${esc(r.id)}"><span><b>${esc(r.name)}</b><br><span class="m">${esc(placeName(r))} · ${fmtFt(vert)} ft vertical · summit ${fmtFt(r.summit)} ft${d != null ? ' · ' + esc(nearDist(d)) : ''}</span></span>${x ? `<span class="navy" aria-label="Next 5 days: ${fmtIn(x.n5)} inches">${x.days.slice(x.today, x.today + 5).map(sq).join('')}<span class="tot">${fmtIn(x.n5)}"</span></span>` : ''}</a>${starBtn(r)}</li>`; }).join('')
+    return `<li><a href="#${esc(r.id)}"><span><b>${esc(r.name)}</b><br><span class="m">${esc(placeName(r))} · ${fmtFt(vert)} ft vertical · summit ${fmtFt(r.summit)} ft${passesOf(r).length ? ' · ' + passesOf(r).join(', ') : ''}${d != null ? ' · ' + esc(nearDist(d)) : ''}</span></span>${x ? `<span class="navy" aria-label="Next 5 days: ${fmtIn(x.n5)} inches">${x.days.slice(x.today, x.today + 5).map(sq).join('')}<span class="tot">${fmtIn(x.n5)}"</span></span>` : ''}</a>${starBtn(r)}</li>`; }).join('')
     + (all.length > list.length ? `<li style="display:block"><button type="button" class="btn" id="f-all">Show ${Math.min(60, all.length - list.length)} more</button></li>` : '') || `<li style="display:block" class="empty">${want.length && snowy ? 'Loading snow for these resorts.' : 'No resorts match. Try fewer filters.'}</li>`;
   const more = $('#f-all'); if (more) more.onclick = () => { Find.limit += 60; drawFound(); };
   if (!Find.map) return;
   Find.layer.clearLayers();
   for (const { r, n5 } of all) L.circleMarker([r.lat, r.lon], { radius: n5 == null ? 4.5 : 5 + Math.min(8, n5 / 2.5), fillColor: n5 == null ? '#5B7C98' : snowColor(n5), fillOpacity: 0.95, color: '#FFFFFF', weight: 1 })
     .bindTooltip(`${esc(r.name)}${n5 == null ? '' : ` · ${fmtIn(n5)}" next 5 days`}`, { direction: 'top', offset: [0, -6] }).on('click', () => { location.hash = r.id; }).addTo(Find.layer);
-  const key = [Find.q, Find.area, Find.place?.label, Find.dist, Find.vert, Find.top, Find.snow].join('|');
+  const key = [state.pass, Find.q, Find.area, Find.place?.label, Find.dist, Find.vert, Find.top, Find.snow].join('|');
   if (key !== Find.fit && all.length) { Find.fit = key; const pts = all.length > 400 ? all.filter(x => WEST.includes(x.r.region) && x.r.region !== 'Alaska') : all; Find.map.fitBounds((pts.length ? pts : all).map(x => [x.r.lat, x.r.lon]), { padding: [24, 24], maxZoom: 9, animate: false }); }
 }
 function findMap() {
@@ -3585,6 +3677,361 @@ function findMap() {
   Find.layer = L.layerGroup().addTo(map);
 }
 document.addEventListener('nearme', () => drawFound());
+
+// ---------------------------------------------------------------- "Sorry, can't make it": the powder day excuse card
+// A picture to text to your boss or your friends. The joke sits on top; the inches, their source and the date are always on it.
+const excuseBtn = r => `<button type="button" class="excuse" data-excuse="${esc(r.id)}">Sorry, can't make it</button>`;
+// excuse:pure-start
+// Every line must stay true of the number on the card: measured (or modelled) snow in the last 24 hours, or a 5-day forecast.
+const inches = n => `${n} ${n === '1' ? 'inch' : 'inches'}`;
+const EXCUSES = {
+  boss: {
+    fresh: [n => `Can't make it in. Something came up. About ${inches(n)} of it.`, () => `Working remotely today. The signal's bad on the lift.`, () => `I've come down with something. So did the snow.`, () => `Moving our 9:00 to never. Happy to circle back in spring.`, n => `Out sick. Symptoms include ${inches(n)} of new snow.`],
+    ahead: [n => `I feel something coming on. Around ${inches(n)} of it.`, () => `Heads up: I'm going to be sick later this week.`, () => `Blocking my calendar. The mountains started it.`, () => `I have a prior commitment. It's still falling.`],
+  },
+  friends: {
+    fresh: [() => `No friends on powder days. See you at lunch.`, () => `I'd wait for you, but I won't.`, () => `I saved you a seat. It's in the lodge.`, n => `I love you all. I love ${inches(n)} more.`, () => `If you can read this, you're already late.`],
+    ahead: [() => `This friendship is on hold until the storm clears.`, () => `Set two alarms. I'm not setting one for you.`, n => `We're still friends today. Ask me again after ${inches(n)}.`, () => `Fair warning: I'm not stopping to find your ski.`],
+  },
+};
+const excuseLine = (who, kind, i, n) => { const a = EXCUSES[who][kind]; return a[((i % a.length) + a.length) % a.length](n); };
+// excuse:pure-end
+function openSheet(title, html) {
+  const d = $('#sheet'); $('#sheet-h').textContent = title; $('#sheet-b').innerHTML = html;
+  if (!d.open) { try { d.showModal(); } catch { d.setAttribute('open', ''); } }
+}
+$('#sheet-x').onclick = () => $('#sheet').close();
+$('#sheet').onclick = e => { if (e.target.id === 'sheet') $('#sheet').close(); };
+document.addEventListener('click', e => { const b = e.target.closest('[data-excuse]'); if (b) openExcuse(RBYID[b.dataset.excuse]); });
+async function openExcuse(r) {
+  if (!r) return;
+  openSheet("Sorry, can't make it", '<p class="loading">Measuring your excuse</p>');
+  const token = openExcuse.token = {}, live = () => openExcuse.token === token && $('#sheet').open;
+  const [now, m] = await Promise.all([fav24(r).catch(() => null), getModels(r).catch(() => null)]);
+  const n5 = m ? window_(buildDays(m, null, 'summit'), 0, 5)?.v : null, tz = m?.tz;
+  if (!live()) return;
+  const fact = now?.v >= 1 ? { kind: 'fresh', n: fmtIn(now.v), v: now.v, label: 'New snow, last 24 hours', src: now.src } : n5 >= 1 ? { kind: 'ahead', n: fmtIn(n5), v: n5, label: 'Forecast, next 5 days', src: 'NFOPD blend' } : null;
+  if (!fact) { $('#sheet-b').innerHTML = `<p class="empty">There's less than an inch at ${esc(r.name)}, new or on the way. You'll have to show up.</p>`; return; }
+  const date = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', ...(tz ? { timeZone: tz } : {}) });
+  let who = store.get('excuseTo', 'boss') === 'friends' ? 'friends' : 'boss', i = Math.floor(Math.random() * 20), file = null;
+  $('#sheet-b').innerHTML = `<div class="xc"><canvas id="xc-c" width="1080" height="1350" role="img"></canvas><div class="xc-side">
+      <div class="seg" role="group" aria-label="Who is it for">${[['boss', 'My boss'], ['friends', 'My friends']].map(([v, l]) => `<button type="button" data-who="${v}">${l}</button>`).join('')}</div>
+      <button type="button" class="btn" id="xc-next">Another excuse</button>
+      <div class="controls"><button type="button" class="btn primary" id="xc-go"></button><button type="button" class="btn" id="xc-copy">Copy as text</button></div>
+      <p class="mute small" id="xc-say" aria-live="polite">The snow is real. The excuse is on you.</p></div></div>`;
+  const c = $('#xc-c'), say = t => { if (live()) $('#xc-say').textContent = t; };
+  const text = () => `${excuseLine(who, fact.kind, i, fact.n)}\n\n${r.name}: ${fact.n}" (${fact.label.toLowerCase()}; ${fact.src}, ${date})\nhttps://nfopd.vercel.app/#${r.id}`;
+  const canShare = f => { try { return !!navigator.canShare?.({ files: [f] }); } catch { return false; } };
+  let turn = 0;
+  const draw = async () => {
+    const mine = ++turn, line = excuseLine(who, fact.kind, i, fact.n); file = null; $('#xc-go').disabled = true;
+    document.querySelectorAll('[data-who]').forEach(b => b.setAttribute('aria-pressed', b.dataset.who === who));
+    try { await Promise.race([Promise.all(['800 90px "Barlow Condensed"', '600 40px "Barlow"'].map(f => document.fonts.load(f))), sleep(2500)]); } catch { /* system fonts */ }
+    if (!live() || mine !== turn) return;
+    drawExcuse(c, { line, r, fact, date });
+    c.setAttribute('aria-label', `${line} ${r.name}, ${fact.n} inches, ${fact.label.toLowerCase()}, ${fact.src}, ${date}.`);
+    // The picture is made before the tap: phones only open the share sheet straight from a tap.
+    const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+    if (!live() || mine !== turn || !blob) return;
+    file = new File([blob], `nfopd-${r.id.replace(/[^a-z0-9-]/g, '')}.png`, { type: 'image/png' });
+    $('#xc-go').textContent = canShare(file) ? 'Share' : 'Save picture'; $('#xc-go').disabled = false;
+  };
+  $('#sheet-b').querySelector('.seg').onclick = e => { const b = e.target.closest('[data-who]'); if (!b) return; who = b.dataset.who; store.set('excuseTo', who); draw(); };
+  $('#xc-next').onclick = () => { i++; draw(); };
+  $('#xc-go').onclick = async () => {
+    if (!file) return;
+    if (canShare(file)) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say('Picture saved.');
+  };
+  $('#xc-copy').onclick = async () => { try { await navigator.clipboard.writeText(text()); say('Copied. Paste it with confidence.'); } catch { say('Copying is blocked in this browser.'); } };
+  draw();
+}
+function drawExcuse(c, { line, r, fact, date }) {
+  const g = c.getContext('2d'), W = 1080, HH = 1350, ink = '#0B1626', sign = '"Barlow Condensed", "Arial Narrow", sans-serif', body = '"Barlow", system-ui, sans-serif';
+  const sky = g.createLinearGradient(0, 0, 0, HH); sky.addColorStop(0, '#5BB9F6'); sky.addColorStop(0.8, '#CFEBFC'); g.fillStyle = sky; g.fillRect(0, 0, W, HH);
+  const wrap = (text, font, max) => { g.font = font; const out = []; let cur = ''; for (const w of text.split(' ')) { const t = cur ? cur + ' ' + w : w; if (cur && g.measureText(t).width > max) { out.push(cur); cur = w; } else cur = t; } out.push(cur); return out; };
+  // The excuse, as large as fits in four lines.
+  let size = 124, lines; do { size -= 6; lines = wrap(line, `800 ${size}px ${sign}`, W - 144); } while (lines.length > 4 && size > 70);
+  g.fillStyle = ink; g.textBaseline = 'alphabetic'; lines.forEach((t, i) => g.fillText(t, 72, 72 + size * 0.82 + i * size * 0.98));
+  // The stake, buried to the reading.
+  const x = 800, w = 150, top = 560, foot = 1130, max = stakeMax(fact.v), y = v => foot - (foot - top) * v / max, major = max > 60 ? 24 : max > 30 ? 12 : 6, minor = major / 6;
+  g.fillStyle = '#FF6A13'; g.fillRect(x, top - 14, w, foot - top + 80); g.fillStyle = ink; g.textAlign = 'right';
+  for (let v = minor; v < max; v += minor) { const big = v % major === 0; g.fillRect(x, y(v) - (big ? 2.5 : 1.5), big ? w : w * 0.4, big ? 5 : 3); if (big && v > fact.v) { g.font = `800 40px ${sign}`; g.fillText(v, x + w - 8, y(v) - 10); } }
+  g.textAlign = 'left';
+  const d = Math.min(y(Math.min(fact.v, max)), 1120);
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, 1100); g.bezierCurveTo(330, 1120, 560, 1110, 690, d + 34); g.bezierCurveTo(740, d - 6, 900, d - 6, 975, d + 26); g.bezierCurveTo(1020, d + 60, 1050, d + 70, W, d + 76); g.lineTo(W, HH); g.lineTo(0, HH); g.fill();
+  // The facts.
+  g.fillStyle = '#07345F'; g.font = `700 42px ${sign}`; g.fillText(fact.label.toUpperCase(), 72, 700);
+  g.fillStyle = ink; g.font = `800 360px ${sign}`; g.fillText(fact.n, 62, 980); const nw = g.measureText(fact.n).width; g.font = `800 150px ${sign}`; g.fillText('"', 72 + nw, 830);
+  let ns = 78; do { ns -= 4; g.font = `800 ${ns}px ${sign}`; } while (g.measureText(r.name).width > 660 && ns > 40); g.fillText(r.name, 72, 1212);
+  g.fillStyle = '#41566E'; g.font = `500 32px ${body}`; let src = `${fact.src} · ${date}`; while (g.measureText(src).width > 660 && src.length > 30) src = `${src.split(' · ')[0].slice(0, -2).trimEnd()}… · ${date}`.replace('……', '…'); g.fillText(src, 72, 1264);
+  g.textAlign = 'right'; g.fillStyle = ink; g.font = `italic 800 60px ${sign}`; g.fillText('NFOPD', W - 72, 1212); g.fillStyle = '#41566E'; g.font = `500 28px ${body}`; g.fillText('nfopd.vercel.app', W - 72, 1264); g.textAlign = 'left';
+}
+
+// ---------------------------------------------------------------- Beat the Blend: guess a storm before it lands
+// You, NFOPD and the National Weather Service each name a number for the nearest SNOTEL gauge; the gauge decides. Kept on this device.
+// guess:pure-start
+// The next stretch worth guessing: three days from the first inch, once at least 3" is expected. It never starts today, so
+// every guess is in before the snow counts. days: [{ key, v }], today first.
+function guessWindow(days) {
+  const i = days.findIndex((d, j) => j >= 1 && j <= 5 && d.v >= 1), w = i < 0 ? [] : days.slice(i, i + 3);
+  const total = w.reduce((s, d) => s + (d.v || 0), 0);
+  return w.length === 3 && w.every(d => d.v != null) && total >= 3 ? { from: w[0].key, to: w[2].key, keys: w.map(d => d.key), v: total } : null;
+}
+// New snow at the gauge: each day's gain in depth, added up. A day the snow settled counts as zero. depths: { 'YYYY-MM-DD': inches },
+// each an end-of-day reading, so the day before the window is needed too. Null when any reading is missing.
+function gaugeGain(depths, from, to) {
+  const next = k => new Date(Date.parse(k + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10), prev = k => new Date(Date.parse(k + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
+  let s = 0;
+  for (let k = from; k <= to; k = next(k)) { const a = depths[prev(k)], b = depths[k]; if (a == null || b == null) return null; s += Math.max(0, b - a); }
+  return s;
+}
+// Who came closest: 'you', 'nfopd' or 'nws'; a tie for first lists everyone in it.
+function guessWinners(g) {
+  const miss = ['mine', 'nfopd', 'nws'].filter(k => g[k] != null).map(k => [k === 'mine' ? 'you' : k, Math.round(Math.abs(g[k] - g.got) * 10) / 10]), best = Math.min(...miss.map(x => x[1]));
+  return miss.filter(x => x[1] === best).map(x => x[0]);
+}
+// guess:pure-end
+const guesses = () => { const g = store.get('guesses', []); return Array.isArray(g) ? g : []; };
+const saveGuess = g => store.set('guesses', [...guesses().filter(x => !(x.id === g.id && x.from === g.from)), g].slice(-60));
+const WHO = { you: 'You', nfopd: 'NFOPD', nws: 'The Weather Service' };
+const dates = (a, b) => `${dayLabel(a).dow} ${dayLabel(a).md} to ${dayLabel(b).dow} ${dayLabel(b).md}`;
+// The forecast for the gauge itself, not the summit, so everyone is guessing the same spot.
+async function gaugeForecast(r) {
+  const sn = await getSnotel(r); if (!sn) return null;
+  const st = sn.station, at = { id: 'gauge:' + st.triplet, country: 'US', region: r.region, lat: st.lat, lon: st.lon, flat: st.lat, flon: st.lon, base: st.elev, summit: st.elev };
+  const [m, grid] = await Promise.all([getModels(at), getNwsGrid(at).catch(() => null)]);
+  return { st, tz: m.tz, days: buildDays(m, grid, 'summit').filter(d => !d.past) };
+}
+function guessResult(g) {
+  if (g.void) return `<p>The gauge didn't report every day of ${esc(dates(g.from, g.to))}, so that one doesn't count.</p>`;
+  const w = guessWinners(g), won = w.includes('you');
+  return `<p class="guess-won">${won ? (w.length > 1 ? 'You tied for closest.' : 'You beat the blend.') : `${esc(w.map(k => WHO[k]).join(' and '))} came closest.`}</p>
+    <p>The ${esc(g.st.name)} gauge gained <b>${fmtIn(g.got)}"</b> ${esc(dates(g.from, g.to))}. You said ${fmtIn(g.mine)}", NFOPD said ${fmtIn(g.nfopd)}"${g.nws != null ? ` and the Weather Service said ${fmtIn(g.nws)}"` : ''}.</p>`;
+}
+function guessRecord() {
+  const done = guesses().filter(g => g.got != null); if (!done.length) return '';
+  const n = { you: 0, nfopd: 0, nws: 0 }; for (const g of done) for (const k of guessWinners(g)) n[k]++;
+  return `<p class="mute small">Closest so far, all your guesses: you ${n.you}, NFOPD ${n.nfopd}, Weather Service ${n.nws}. Ties count for each. Kept on this device.</p>`;
+}
+async function guessPanel(r) {
+  await settleGuesses().catch(() => {});
+  let f; try { f = await gaugeForecast(r); } catch (e) { return fill('f-guess', errBox('The gauge forecast', e)); }
+  const here = () => $('#main').dataset.resort === r.id && $('#f-guess'); if (!here()) return;
+  if (!f) return fill('f-guess', '<p class="empty">There is no snow gauge close enough to settle a guess here.</p>');
+  const today = dayKey(Date.now(), f.tz), mine = guesses().filter(g => g.id === r.id), open = mine.find(g => g.got == null && !g.void && g.to >= today), last = mine.filter(g => g.got != null || g.void).sort((a, b) => b.from.localeCompare(a.from))[0];
+  const wait = mine.find(g => g.got == null && !g.void && g.to < today);
+  const tail = (wait ? `<p>Waiting for the ${esc(wait.st.name)} gauge to report ${esc(dates(wait.from, wait.to))}.</p>` : '') + (last ? guessResult(last) : '') + guessRecord();
+  const w = guessWindow(f.days);
+  const form = (win, was) => {
+    const max = Math.max(24, Math.ceil(win.v * 2 / 6) * 6), start = was ?? 0;
+    fill('f-guess', `<div class="guess"><div class="guess-stake" aria-hidden="true">${bigStake(start, max)}</div><div class="guess-in">
+        <p>How much new snow at the <b>${esc(f.st.name)}</b> gauge (${fmtFt(f.st.elev)} ft), <b>${esc(dates(win.from, win.to))}</b>?</p>
+        <output for="g-in" id="g-out">${was == null ? '?' : fmtIn(start) + '"'}</output>
+        <input type="range" id="g-in" min="0" max="${max}" step="0.5" value="${start}" aria-label="Your guess in inches">
+        <button type="button" class="btn primary" id="g-go"${was == null ? ' disabled' : ''}>Lock it in</button>
+        <p class="mute small">NFOPD and the Weather Service lock their numbers when you do. You'll see them after. The gauge counts each day's gain in depth, so settled snow reads lower than a fresh stake.</p></div></div>${tail}`);
+    const inp = $('#g-in');
+    inp.oninput = () => { $('#g-out').textContent = fmtIn(+inp.value) + '"'; inp.setAttribute('aria-valuetext', `${fmtIn(+inp.value)} inches`); $('#g-go').disabled = false; $('.guess-stake').innerHTML = bigStake(+inp.value, max); };
+    $('#g-go').onclick = () => {
+      if (dayKey(Date.now(), f.tz) >= win.from) return guessPanel(r); // the storm started while the page was open
+      const nws = win.keys.map(k => f.days.find(d => d.key === k)?.nws);
+      saveGuess({ id: r.id, st: { triplet: f.st.triplet, name: f.st.name }, tz: f.tz, from: win.from, to: win.to, keys: win.keys, mine: +inp.value, nfopd: round(win.v, 1), nws: nws.every(v => v != null) ? round(sum(nws), 1) : null, t: Date.now() });
+      guessPanel(r);
+    };
+  };
+  if (open) {
+    const early = today < open.from;
+    fill('f-guess', `<p class="guess-won">You're in for ${fmtIn(open.mine)}".</p><p>NFOPD says ${fmtIn(open.nfopd)}"${open.nws != null ? ` and the Weather Service says ${fmtIn(open.nws)}"` : ''} for the ${esc(open.st.name)} gauge, ${esc(dates(open.from, open.to))}. ${early ? 'You can change your guess until midnight before it starts.' : 'Too late to change it now.'}</p>${early ? '<p><button type="button" class="btn" id="g-edit">Change my guess</button></p>' : ''}${tail}`);
+    // Changing a guess locks everyone's latest number again, so nobody gets a newer forecast than anyone else.
+    if (early) $('#g-edit').onclick = () => { const v = open.keys.map(k => f.days.find(d => d.key === k)?.v); form({ from: open.from, to: open.to, keys: open.keys, v: v.every(x => x != null) ? sum(v) : open.nfopd }, open.mine); };
+  } else if (w && !mine.some(g => g.from <= w.to && g.to >= w.from)) form(w);
+  else fill('f-guess', `<p>No storm to guess right now. A new round opens when the blend sees 3" or more over three days at the ${esc(f.st.name)} gauge.</p>${tail}`);
+}
+let settling = null;
+// Reads the gauge for every guess whose days are over. A gauge that still has gaps five days later voids the round.
+function settleGuesses() {
+  if (Net.mode === 'starting' || Net.mode === 'snapshot') return Promise.resolve();
+  return settling ||= (async () => {
+    let any = false;
+    for (const g of guesses()) {
+      if (g.got != null || g.void || dayKey(Date.now(), g.tz) <= g.to) continue;
+      try {
+        const before = new Date(Date.parse(g.from + 'T12:00:00Z') - DAY).toISOString().slice(0, 10);
+        const j = await Net.json(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(g.st.triplet)}&elements=SNWD&duration=DAILY&beginDate=${before}&endDate=${g.to}`);
+        const got = gaugeGain(Object.fromEntries((j[0]?.data?.[0]?.values || []).map(v => [v.date.slice(0, 10), v.value])), g.from, g.to);
+        if (got != null) { saveGuess({ ...g, got: round(got, 1) }); any = true; }
+        else if (Date.now() - Date.parse(g.to + 'T12:00:00Z') > 5 * DAY) { saveGuess({ ...g, void: true }); any = true; }
+      } catch { /* try again next visit */ }
+    }
+    if (any) drawGuessNote();
+  })().finally(() => { settling = null; });
+}
+// Home: one line when a guess has been settled, until it's dismissed.
+function drawGuessNote() {
+  const el = $('#guess-note'); if (!el) return;
+  const g = guesses().filter(x => x.got != null && !x.seen).pop();
+  if (!g) { el.innerHTML = ''; return; }
+  const w = guessWinners(g);
+  el.innerHTML = `<p class="guess-note"><span><b>${w.includes('you') ? (w.length > 1 ? 'Your storm guess tied for closest.' : 'You beat the blend.') : 'Your storm guess is settled.'}</b> The ${esc(g.st.name)} gauge gained ${fmtIn(g.got)}". You said ${fmtIn(g.mine)}", NFOPD said ${fmtIn(g.nfopd)}"${g.nws != null ? `, the Weather Service said ${fmtIn(g.nws)}"` : ''}.</span> <button type="button" class="linkbtn" id="g-seen">Got it</button></p>`;
+  $('#g-seen').onclick = () => { store.set('guesses', guesses().map(x => x.got != null ? { ...x, seen: true } : x)); drawGuessNote(); };
+}
+
+// ---------------------------------------------------------------- your ski days: files from Slopes and Ski Tracks
+// Files are read on this device and never uploaded. Only the day's totals are kept: no route and no coordinates.
+// tracks:pure-start
+function parseGpx(text) {
+  const out = [];
+  for (const m of text.matchAll(/<(?:\w+:)?trkpt\b([^>]*)>([\s\S]*?)<\/(?:\w+:)?trkpt>/g)) {
+    const at = k => +(m[1].match(new RegExp(`\\b${k}\\s*=\\s*["']([^"']+)["']`))?.[1] ?? NaN), in_ = k => m[2].match(new RegExp(`<(?:\\w+:)?${k}>\\s*([^<\\s]+)\\s*<`))?.[1];
+    const p = { t: Date.parse(in_('time') || ''), lat: at('lat'), lon: at('lon'), ele: +(in_('ele') ?? NaN) };
+    if ([p.t, p.lat, p.lon, p.ele].every(Number.isFinite)) out.push(p);
+  }
+  return out;
+}
+// Ski Tracks' own .skiz is a zip with a Nodes.csv: time (Unix seconds), lat, lon, altitude (m), and more columns we don't need.
+function parseNodes(text) {
+  return text.split(/\r?\n/).map(l => l.split(',')).filter(c => c.length >= 6).map(c => ({ t: +c[0] * 1000, lat: +c[1], lon: +c[2], ele: +c[3] })).filter(p => p.t > 0 && Object.values(p).every(Number.isFinite));
+}
+// One file out of a zip, by name, unpacked by the browser.
+async function unzip(buf, name) {
+  const v = new DataView(buf), dec = new TextDecoder(); let e = buf.byteLength - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) return null;
+  for (let i = v.getUint16(e + 10, true), p = v.getUint32(e + 16, true); i > 0 && p + 46 <= buf.byteLength && v.getUint32(p, true) === 0x02014b50; i--) {
+    const how = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), at = v.getUint32(p + 42, true);
+    if (dec.decode(new Uint8Array(buf, p + 46, nl)).split('/').pop().toLowerCase() === name.toLowerCase()) {
+      const from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), data = new Uint8Array(buf, from, size);
+      if (how === 0) return dec.decode(data);
+      if (how !== 8) return null;
+      return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    }
+    p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  return null;
+}
+// Split into days by the sun's time where the track is, so an evening upload or a phone in another time zone can't move a day.
+function splitDays(points) {
+  const by = new Map();
+  for (const p of [...points].sort((a, b) => a.t - b.t)) { const k = new Date(p.t + p.lon / 15 * 36e5).toISOString().slice(0, 10); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
+  return [...by].map(([day, pts]) => ({ day, pts }));
+}
+// Runs and vertical from altitude: a turn counts once the track has moved 20 m the other way, which ignores GPS wobble.
+// A descent of 45 m (150 ft) or more is a run.
+function rideStats(pts) {
+  if (pts.length < 10) return null;
+  const e = pts.map((_, i) => { const w = pts.slice(Math.max(0, i - 2), i + 3); return w.reduce((s, p) => s + p.ele, 0) / w.length; });
+  const turns = [e[0]]; let hi = e[0], lo = e[0], dir = 0;
+  for (const x of e) {
+    if (dir >= 0 && x > hi) hi = x; if (dir <= 0 && x < lo) lo = x;
+    if (dir >= 0 && hi - x >= 20) { if (dir === 0) turns[0] = hi; else turns.push(hi); dir = -1; lo = x; }
+    else if (dir <= 0 && x - lo >= 20) { if (dir === 0) turns[0] = lo; else turns.push(lo); dir = 1; hi = x; }
+  }
+  if (dir) turns.push(dir > 0 ? hi : lo);
+  let vert = 0, runs = 0;
+  for (let i = 1; i < turns.length; i++) { const d = turns[i - 1] - turns[i]; if (d > 0) { vert += d; if (d >= 45) runs++; } }
+  const n = Math.min(120, e.length), prof = Array.from({ length: n }, (_, i) => Math.round(e[Math.round(i * (e.length - 1) / (n - 1))]));
+  return { vert: Math.round(vert * 3.28084), runs, mins: Math.round((pts[pts.length - 1].t - pts[0].t) / 6e4), prof };
+}
+const middle = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+// tracks:pure-end
+// What a resort said each morning this device looked, so an imported day can show it. Resorts don't publish old reports.
+function logClaim(r, v) {
+  if (v?.new24 == null || r.spot || Net.mode === 'snapshot') return;
+  const all = store.get('claims', {}), day = dayKey(Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone), k = r.id + '|' + day;
+  if (all[k] === v.new24) return;
+  all[k] = v.new24; const keys = Object.keys(all).sort((a, b) => a.split('|')[1].localeCompare(b.split('|')[1])); while (keys.length > 400) delete all[keys.shift()];
+  store.set('claims', all);
+}
+const skiDays = () => { const d = store.get('days', []); return Array.isArray(d) ? d : []; };
+async function readTrack(file) {
+  if (file.size > 60e6) throw new Error('is too big (60 MB at most)');
+  const buf = await file.arrayBuffer(), zip = buf.byteLength > 4 && new DataView(buf).getUint32(0, true) === 0x04034b50;
+  let pts;
+  if (zip) { const csv = await unzip(buf, 'Nodes.csv'); if (!csv) throw new Error("isn't a format NFOPD reads. Export the day as GPX instead"); pts = parseNodes(csv); }
+  else pts = parseGpx(new TextDecoder().decode(buf));
+  if (!pts.length) throw new Error('has no track points with times and altitudes. Export the day as GPX');
+  const out = []; let far = 0;
+  for (const { day, pts: p } of splitDays(pts)) {
+    const near = nearest({ lat: middle(p.map(x => x.lat)), lon: middle(p.map(x => x.lon)) }, RESORTS, 4).filter(x => x.km <= 12);
+    if (!near.length) { far++; continue; }
+    const r = near[0].r, s = rideStats(p.filter(x => km(x.lat, x.lon, r.lat, r.lon) <= 10)); // leaves out the drive home
+    if (s?.runs) out.push({ id: r.id, near: near.map(x => x.r.id), day, ...s });
+  }
+  if (!out.length) throw new Error(far ? "isn't near a ski area NFOPD knows" : 'has no ski runs in it');
+  return out;
+}
+// Snow in the 24 hours to 7 am that day: what the nearest gauge measured, and what NFOPD's blend of that time's model runs said the day before.
+async function getDaySnow(r, day) {
+  return memo(`daysnow:${r.id}:${day}`, 7 * DAY, async () => {
+    const eve = new Date(Date.parse(day + 'T12:00:00Z') - DAY).toISOString().slice(0, 10), sn = hasSnotel(r) ? await getSnotel(r).catch(() => null) : null, st = sn?.station;
+    const gauge = async () => {
+      if (!st) return null;
+      const j = await Net.json(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(st.triplet)}&elements=SNWD&duration=HOURLY&beginDate=${eve}%2007:00&endDate=${day}%2007:00`);
+      const v = (j[0]?.data?.[0]?.values || []).filter(x => x.value != null).map(x => x.value);
+      return v.length >= 18 ? Math.max(0, Math.max(...v) - v[0]) : null;
+    };
+    const said = async () => {
+      const back = Math.ceil((Date.now() - Date.parse(eve + 'T00:00:00Z')) / DAY) + 1; if (back > 92) return null; // the archive reads back 92 days
+      const om = Object.fromEntries(Object.entries(omFor(r)).filter(([, id]) => !MODELS[id]?.trial)), at = st || { lat: r.flat, lon: r.flon };
+      const h = (await Net.json(`https://previous-runs-api.open-meteo.com/v1/forecast?latitude=${at.lat}&longitude=${at.lon}&hourly=precipitation_previous_day1,temperature_2m_previous_day1&models=${Object.keys(om).join(',')}&past_days=${back}&forecast_days=1&timezone=auto&temperature_unit=fahrenheit&precipitation_unit=inch`)).hourly;
+      const idx = h.time.map((t, i) => t > `${eve}T07:00` && t <= `${day}T07:00` ? i : -1).filter(i => i >= 0), vals = {};
+      for (const [k, id] of Object.entries(om)) { const p = h['precipitation_previous_day1_' + k], t = h['temperature_2m_previous_day1_' + k]; if (p && t && idx.length === 24 && idx.every(i => p[i] != null && t[i] != null)) vals[id] = sum(idx.map(i => snowHour(p[i], t[i]))); }
+      return round(blendOf(vals)?.v, 1);
+    };
+    const [g, f] = await Promise.allSettled([gauge(), said()]);
+    if (g.status === 'rejected' && f.status === 'rejected') throw g.reason;
+    if (g.status === 'rejected' || f.status === 'rejected') return Promise.reject(g.reason || f.reason);
+    return { st: st ? { name: st.name, km: st.km } : null, got: g.value, said: f.value };
+  });
+}
+function profSvg(p) {
+  const lo = Math.min(...p), hi = Math.max(...p), pt = p.map((v, i) => `${(i * 300 / (p.length - 1)).toFixed(1)} ${(80 - 66 * (v - lo) / Math.max(1, hi - lo)).toFixed(1)}`);
+  return `<svg class="prof" viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true"><path d="M${pt.join('L')}L300 90L0 90Z" fill="#fff"/><path d="M${pt.join('L')}" fill="none" stroke="#FF6A13" stroke-width="2.500" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+}
+function renderTracks(main) {
+  main.innerHTML = `<section class="sky band"><div class="wrap" style="gap:16px"><h1 class="hero-title">Your ski days</h1><p class="hero-sub">Add a day from Slopes or Ski Tracks and see it next to the snow that fell, and what NFOPD said the day before.</p>
+      <div class="drop" id="drop"><input type="file" id="t-file" class="sr-only" multiple tabindex="-1" aria-hidden="true"><button type="button" class="btn primary" id="t-add">Add ski days</button>
+        <p class="small">Choose GPX files, or Ski Tracks' own SKIZ files. They're read on this device and never uploaded. Only the totals are kept, not where you went.</p><div id="t-say" role="status"></div></div>
+      <details><summary><b>How to get the file</b></summary><p><b>Slopes:</b> open the recording in your Logbook, tap the three dots, then Export As, then GPX. Pick Active Time if it asks.</p><p><b>Ski Tracks:</b> open the day in History, tap Share, then choose GPX or SKIZ. GPX may need the paid version.</p></details></div></section>
+    <section class="band"><div class="wrap" id="t-days"></div></section>`;
+  const inp = $('#t-file'), drop = $('#drop'), add = async files => {
+    const say = $('#t-say'), bad = []; let n = 0; say.innerHTML = '<p class="loading">Reading</p>';
+    for (const f of files) {
+      try { const got = await readTrack(f); store.set('days', [...skiDays().filter(d => !got.some(g => g.day === d.day && (d.near || [d.id]).includes(g.id))), ...got].sort((a, b) => b.day.localeCompare(a.day))); n += got.length; }
+      catch (e) { bad.push(`${f.name} ${e.message || e}.`); }
+    }
+    if (say.isConnected) { say.innerHTML = `${n ? `<p><b>Added ${n} ${n === 1 ? 'day' : 'days'}.</b></p>` : ''}${bad.map(b => `<p class="err">${esc(b)}</p>`).join('')}`; drawDays(); }
+  };
+  $('#t-add').onclick = () => inp.click();
+  inp.onchange = () => { const f = [...inp.files]; inp.value = ''; if (f.length) add(f); };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); }; drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files.length) add([...e.dataTransfer.files]); };
+  drawDays();
+}
+function drawDays() {
+  const el = $('#t-days'); if (!el) return;
+  const list = skiDays().filter(d => RBYID[d.id]);
+  if (!list.length) { el.innerHTML = '<p class="empty">No days yet. The mountain remembers, but it won\'t tell us.</p>'; return; }
+  el.innerHTML = `<ul class="days">${list.map((d, i) => { const r = RBYID[d.id], l = dayLabel(d.day), h = Math.floor(d.mins / 60);
+    return `<li><div><h3><a href="#${esc(d.id)}">${esc(r.name)}</a></h3><p class="mute">${l.dow}, ${l.md}, ${d.day.slice(0, 4)}</p></div>${profSvg(d.prof)}
+      <div class="day-nums"><span><b>${fmtFt(d.vert)}</b>vertical feet</span><span><b>${d.runs}</b>${d.runs === 1 ? 'run' : 'runs'}</span><span><b>${h ? h + 'h ' : ''}${d.mins % 60}m</b>first to last</span></div>
+      <div data-day="${i}"><p class="loading">Looking up the snow</p></div>
+      <div class="day-foot">${(d.near || []).length > 1 ? `<select class="plain" data-move="${i}" aria-label="Resort for ${l.md}">${d.near.filter(id => RBYID[id]).map(id => `<option value="${esc(id)}"${id === d.id ? ' selected' : ''}>${esc(RBYID[id].name)}</option>`).join('')}</select>` : ''}<button type="button" class="linkbtn" data-drop="${i}" aria-label="Remove ${esc(r.name)}, ${l.md}">Remove</button></div></li>`; }).join('')}</ul>
+    <p class="mute small">Runs and vertical are worked out from altitude, so they can differ a little from your app's. Kept on this device only.</p>`;
+  const put = next => { store.set('days', next); drawDays(); };
+  el.onchange = e => { const i = e.target.dataset.move; if (i != null) put(list.map((d, j) => j === +i ? { ...d, id: e.target.value } : d)); };
+  el.onclick = e => { const i = e.target.dataset.drop; if (i != null) put(list.filter((_, j) => j !== +i)); };
+  if (Net.mode === 'starting') return;
+  const claims = store.get('claims', {}), boxes = [...el.querySelectorAll('[data-day]')];
+  (async () => { for (const box of boxes) { // one at a time: the gauge service refuses bursts
+    if (!box.isConnected) return;
+    const d = list[+box.dataset.day], r = RBYID[d.id], claim = claims[d.id + '|' + d.day];
+    let x = null, err = ''; try { x = await getDaySnow(r, d.day); } catch (e) { err = errText(e); }
+    const rows = [[x?.st ? `Measured at the ${esc(x.st.name)} gauge` : null, x?.got], ['NFOPD, the day before', x?.said], ["The resort's report", claim]].filter(([k, v]) => k && v != null);
+    box.innerHTML = (rows.length ? `<p><b>New snow, 24 hours to 7 am</b></p><dl class="day-snow">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${fmtIn(v)}"</dd>`).join('')}</dl>` : '') + (err ? `<p>${err}</p>` : rows.length ? '' : '<p class="empty">No snow records for that morning.</p>');
+  } })();
+}
 
 // ---------------------------------------------------------------- modes & boot
 function snapNote() { return Net.mode === 'snapshot' ? `snapshot from ${fmtTime(SNAP.generated)}` : 'live'; }
@@ -3817,7 +4264,7 @@ window.NFOPD = {
     const r = await fetch('/snapshot', { method: 'POST', body, headers: { 'X-NFOPD': '1', 'Content-Type': 'application/json' } });
     return `${r.status} ${await r.text()} · ${(body.length / 1e6).toFixed(2)} MB`;
   },
-  REPORTS, CAMS, Net, MEM, RESORTS, AGG, bsJudge, bsFacts,
+  REPORTS, CAMS, Net, MEM, RESORTS, AGG, PASSES, bsJudge, bsFacts,
 };
 boot();
 })();
