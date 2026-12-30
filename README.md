@@ -44,6 +44,10 @@ Forecasts for North American resorts are read at an upper-mountain point for eac
 - **BS meter.** In each resort's Accuracy report. It reads the resort's written snow report and marks the words against measured snow, rain, temperature and wind: unearned hype, soft-pedalled phrases and bad weather left out add points, plain talk takes them off (0 to 100; one score a day is kept on the device). The resort's snow count is checked separately against the nearest SNOTEL gauge (the larger of its depth gain and ten times its water gain; up to 1.3× counts as straight).
 - **Server-side cache.** `api/_cache.js` keeps the last good copy of model and SNOTEL data in Vercel's Runtime Cache, so one fetch serves every visitor and a rate limit shows saved data instead of an error. `serve.py` does the same in memory.
 - **Powder alerts.** A morning push notification when a favorite reports, or is forecast in the next 24 hours, 6" or more (3, 9 and 12 can be picked). See [Powder alerts](#powder-alerts).
+- **Sorry, can't make it.** When a resort has new snow, or some on the way, a button makes a share picture: an excuse for the boss or for friends over the real number and its source. It is drawn on the device.
+- **Beat the Blend.** Guess the next three-day storm at the resort's nearest SNOTEL gauge, against the NFOPD blend and the Weather Service. Numbers lock before the snow starts and the gauge settles it. Guesses stay on the device.
+- **Ski days.** `#tracks` reads GPX files (from Slopes, Ski Tracks or anything else) and Ski Tracks' SKIZ files, and puts runs and vertical next to the snow that fell and what NFOPD said the day before. Files are read on the device and never uploaded; only the totals are kept, not the route.
+- **Pass filter.** Epic, Ikon and Indy on the Find page and the home ranking. The lists are `PASSES` in `nfopd.html`, for the US and Canada in 2026-27. **Refresh them each fall.**
 - **Three-way 24-hour check.** The resort's reported new snow, the SNOTEL depth gain and the model estimate, side by side.
 - **Snow level against the mountain.** The snow level is plotted against base and summit elevation.
 
