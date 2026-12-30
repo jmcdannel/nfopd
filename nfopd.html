@@ -1017,11 +1017,13 @@ const REPORTS = {
       const j = JSON.parse(text), s = j.snow || {}, w = j.weather || {};
       const lifts = Array.isArray(j.lifts) ? j.lifts : Object.values(j.lifts || {}), trails = Array.isArray(j.trails) ? j.trails : Object.values(j.trails || {});
       const open = a => a.filter(x => /^(open|groomed)/i.test(x.status || '')).length; // a groomed trail's status is "Groomed This Morning"
-      const g = raw.groom ? P.doc(raw.groom) : null, at = (g?.body?.textContent || '').match(/updated[^\d]{0,20}(\d{1,2}\/\d{1,2}\/\d{2,4})\s*(?:at\s*)?(\d{1,2}:\d\d\s*[ap]m)/i);
+      const groom = raw.groom && tryRuns(() => {
+        const g = P.doc(raw.groom), at = (g.body?.textContent || '').match(/updated[^\d]{0,20}(\d{1,2}\/\d{1,2}\/\d{2,4})\s*(?:at\s*)?(\d{1,2}:\d\d\s*[ap]m)/i);
+        return { runs: runsBrundage([...g.querySelectorAll('tr')].map(tr => [...tr.children].map(cellText))), ...runsWhen(at && `${at[1]} ${at[2]}`) };
+      });
       return { overnight: P.num(s.freshSince5), new24: P.num(s.twentyFourHour), new48: P.num(s.fortyEightHour), new7d: P.num(s.sevenDay), base: P.num(s.baseDepth), summit: P.num(s.summitDepth), season: P.num(s.seasonTotal),
         liftsOpen: open(lifts), liftsTotal: lifts.length || null, runsOpen: open(trails), runsTotal: trails.length || null,
-        status: w.currentWeatherTitle || (open(lifts) ? 'Open' : 'Closed'), updated: s.lastUpdated || null, comment: strip(w.currentWeatherDescription),
-        runs: g && tryRuns(() => runsBrundage([...g.querySelectorAll('tr')].map(tr => [...tr.children].map(cellText)))), ...runsWhen(at && `${at[1]} ${at[2]}`) };
+        status: w.currentWeatherTitle || (open(lifts) ? 'Open' : 'Closed'), updated: s.lastUpdated || null, comment: strip(w.currentWeatherDescription), ...groom };
     },
   },
   'bogus-basin': {
@@ -1175,7 +1177,7 @@ const REPORTS = {
   snowbird: powdrDor('api.snowbird.com', 'https://www.snowbird.com/the-mountain/mountain-report/'),
   'jackson-hole': { page: 'https://www.jacksonhole.com/mountain-report', url: 'https://jacksonhole-prod.zaneray.com/api/snow.json', extra: { lifts: 'https://jacksonhole-prod.zaneray.com/api/trail-lift.json' }, parse(text, raw) {
     const j = JSON.parse(text), sn = j.snow || j, top = sn.tramSummit || {}, mid = sn.midMountain || {}, v = o => P.num(o?.value);
-    let lt = {}; try { lt = JSON.parse(raw.lifts); } catch { lt = {}; }
+    let lt = {}; try { lt = JSON.parse(raw.lifts) || {}; } catch { lt = {}; }
     const lo = P.num(lt.liftStatus?.openLifts);
     return { overnight: v(top.newSnowSince6am), new24: v(top.newSnowLast24H), new48: v(top.newSnowLast48H), new7d: v(top.newSnowLast7D), base: v(mid.totalSnowDepth), summit: v(top.totalSnowDepth), season: v(top.seasonTotalSnow),
       liftsOpen: lo, liftsTotal: P.num(lt.liftStatus?.totalLifts), runsOpen: P.num(lt.trailStatus?.openTrails), runsTotal: P.num(lt.trailStatus?.totalTrails),
@@ -2180,8 +2182,8 @@ async function readReport(a, extras = true) {
   if (a.load) return Object.assign(out, await a.load());
   const raw = {};
   for (const [k, url] of Object.entries(a.urls || { main: a.url })) raw[k] = await Net.text(url, { accept: a.accept });
-  // extra pages add to a report (its run list, say) and may fail without losing the rest; the alert job skips them
-  if (extras) await Promise.all(Object.entries(a.extra || {}).map(async ([k, url]) => { try { raw[k] = await Net.text(url); } catch { /* the report stands without it */ } }));
+  // extra pages add to a report (its run list, say) and may fail, or take over 8 seconds, without losing the rest; the alert job skips them
+  if (extras) await Promise.all(Object.entries(a.extra || {}).map(async ([k, url]) => { try { raw[k] = await Promise.race([Net.text(url), new Promise((_, no) => setTimeout(no, 8000))]); } catch { /* the report stands without it */ } }));
   return Object.assign(out, a.parse(raw.main, raw));
 }
 const P = {

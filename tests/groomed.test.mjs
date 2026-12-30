@@ -97,3 +97,16 @@ test('the alert job reads the snow report without fetching run list pages', asyn
   const v = await readReport(REPORTS['aspen-snowmass']);
   assert.equal(v.new24, 3); assert.equal(v.runs, null); assert.equal(asked.length, 1);
 });
+test('Brundage and Jackson Hole keep their snow numbers when the run list page is junk', async () => {
+  const { createRequire } = await import('node:module');
+  const api = createRequire(import.meta.url)('../api/_resorts.js'), { REPORTS } = api;
+  await api.readReport({ url: 'data:', parse: () => ({}), load: async () => ({}) }); // loads the server's DOM parser
+  const app = JSON.stringify({ snow: { twentyFourHour: '4' }, lifts: [], trails: [] }), snow = JSON.stringify({ snow: { tramSummit: { newSnowLast24H: { value: 6 } } } });
+  for (const junk of ['plain text', '{}', 'null', '<!doctype html>', '<!-- -->', '', undefined]) {
+    assert.equal(REPORTS.brundage.parse(app, { groom: junk }).new24, 4, String(junk));
+    assert.equal(REPORTS['jackson-hole'].parse(snow, { lifts: junk }).new24, 6, String(junk));
+  }
+  const page = '<html><body><p>Last updated 12/30/26 at 8:43 AM</p><table><tr><td>North</td><td>Blue</td><td>Groomed Last Night</td></tr></table></body></html>';
+  const v = REPORTS.brundage.parse(app, { groom: page });
+  assert.deepEqual([v.runs.length, v.runs[0].groomed, v.runsAt], [1, true, 'Dec 30, 8:43 AM']);
+});
