@@ -90,3 +90,10 @@ test('Grand Targhee: AM and PM grooming, blank means not groomed', () => {
   assert.deepEqual(runsTarghee([['Rock Garden', 'Groomed (AM)', 'Open', 'Intermediate'], ['Bobcat', 'Closed', 'Expert'], ['Blackfoot', '9:00am - 3:30pm', 'Open']]),
     [{ name: 'Rock Garden', level: 'Intermediate', groomed: true, open: true }, { name: 'Bobcat', level: 'Expert', groomed: false, open: false }]);
 });
+test('the alert job reads the snow report without fetching run list pages', async t => {
+  const { createRequire } = await import('node:module');
+  const { REPORTS, readReport } = createRequire(import.meta.url)('../api/_resorts.js'), asked = [];
+  t.mock.method(globalThis, 'fetch', async u => { asked.push(String(u)); return new Response(JSON.stringify({ snow24Hours: 3 })); });
+  const v = await readReport(REPORTS['aspen-snowmass']);
+  assert.equal(v.new24, 3); assert.equal(v.runs, null); assert.equal(asked.length, 1);
+});

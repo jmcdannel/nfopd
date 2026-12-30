@@ -610,13 +610,13 @@ function aggReader(id) {
   } };
 }
 // One fresh read of a resort's report, with no caching (checkReports needs to see failures, not old copies).
-async function readReport(a) {
+async function readReport(a, extras = true) {
   const out = { source: a.page || a.url };
   if (a.load) return Object.assign(out, await a.load());
   const raw = {};
   for (const [k, url] of Object.entries(a.urls || { main: a.url })) raw[k] = await Net.text(url, { accept: a.accept });
-  // extra pages add to a report (its run list, say) and may fail without losing the rest
-  await Promise.all(Object.entries(a.extra || {}).map(async ([k, url]) => { try { raw[k] = await Net.text(url); } catch { /* the report stands without it */ } }));
+  // extra pages add to a report (its run list, say) and may fail without losing the rest; the alert job skips them
+  if (extras) await Promise.all(Object.entries(a.extra || {}).map(async ([k, url]) => { try { raw[k] = await Net.text(url); } catch { /* the report stands without it */ } }));
   return Object.assign(out, a.parse(raw.main, raw));
 }
 const P = {
@@ -627,4 +627,4 @@ const P = {
   get(o, path) { return path.split('.').reduce((a, k) => a == null ? a : a[k], o); },
 };
 module.exports = { RESORTS, RBYID, REPORTS, AGG, blendOf, reportFor, setFor, round, fmtIn, ft2m: f => f / 3.28084,
-  async readReport(a) { DOMParser ??= (await import('linkedom')).DOMParser; return readReport(a); } };
+  async readReport(a) { DOMParser ??= (await import('linkedom')).DOMParser; return readReport(a, false); } };
