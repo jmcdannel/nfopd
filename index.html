@@ -1481,7 +1481,7 @@ const MEM = new Map();
 const INFLIGHT = new Map();
 // Data this device fetched is also kept in IndexedDB: reused while fresh, and shown (marked stale) when a source is down.
 // Bump CACHE_V whenever a cached data shape changes, so devices drop entries saved by older code.
-const CACHE_V = 'be6e486b7:';
+const CACHE_V = 'b3b1c5fa8:';
 const Disk = {
   db: null,
   open() {
@@ -3931,7 +3931,8 @@ function splitDays(points) {
 function rideStats(pts) {
   if (pts.length < 10) return null;
   // A lost GPS fix can write an altitude of 0 for a point or two. Those would read as huge runs, so they take their neighbors' height.
-  const near = i => pts.slice(Math.max(0, i - 2), i + 3).map(p => p.ele), ok = pts.map((p, i) => { const m = middle(near(i)); return Math.abs(p.ele - m) > 60 ? m : p.ele; });
+  // Points far apart in time can really differ that much: nobody on skis or a lift drops 8 m every second for long.
+  const near = i => pts.slice(Math.max(0, i - 2), i + 3).map(p => p.ele), ok = pts.map((p, i) => { const m = middle(near(i)); return Math.abs(p.ele - m) > Math.max(60, 8 * Math.max((pts[i + 1] || p).t - p.t, p.t - (pts[i - 1] || p).t) / 1000) ? m : p.ele; });
   const e = ok.map((_, i) => { const w = ok.slice(Math.max(0, i - 2), i + 3); return w.reduce((s, v) => s + v, 0) / w.length; });
   const turns = [e[0]]; let hi = e[0], lo = e[0], dir = 0;
   for (const x of e) {
@@ -3946,12 +3947,14 @@ function rideStats(pts) {
 }
 const middle = a => [...a].sort((x, y) => x - y)[a.length >> 1];
 const thin = a => { const n = Math.min(120, a.length); return Array.from({ length: n }, (_, i) => a[Math.round(i * (a.length - 1) / (n - 1))]); };
-// Adds one file's day to the list. A morning and an afternoon file add up to one day; the same recording again (its times
-// overlap) replaces the earlier copy.
+// Adds one file's day to the list. A morning and an afternoon file add up to one day; two recordings
+// that share more than half of the shorter one's time are the same skiing, and the longer one counts.
 function addDay(list, g) {
   const { s, e, ...day } = g, was = list.find(d => d.day === g.day && (d.near || [d.id]).includes(g.id)), rest = list.filter(d => d !== was);
-  const parts = [...(was?.parts || []).filter(p => p.e <= s || p.s >= e), { s, e, vert: g.vert, runs: g.runs, prof: g.prof }].sort((a, b) => a.s - b.s), sum = k => parts.reduce((t, p) => t + p[k], 0);
-  const all = { ...day, id: was?.id || g.id, vert: sum('vert'), runs: sum('runs'), mins: Math.round((parts[parts.length - 1].e - parts[0].s) / 6e4), prof: thin(parts.flatMap(p => p.prof)), parts };
+  const same = p => Math.min(p.e, e) - Math.max(p.s, s) > Math.min(p.e - p.s, e - s) / 2, had = was?.parts || [];
+  if (had.some(p => same(p) && p.e - p.s > e - s)) return list;
+  const parts = [...had.filter(p => !same(p)), { s, e, vert: g.vert, runs: g.runs, prof: g.prof }].sort((a, b) => a.s - b.s), sum = k => parts.reduce((t, p) => t + p[k], 0);
+  const all = { ...day, id: was?.id || g.id, vert: sum('vert'), runs: sum('runs'), mins: Math.round((Math.max(...parts.map(p => p.e)) - parts[0].s) / 6e4), prof: thin(parts.flatMap(p => p.prof)), parts };
   return [...rest, all].sort((a, b) => b.day.localeCompare(a.day));
 }
 // New snow from hourly depths: the most the depth rose above the first reading. A one-hour jump of more than
@@ -3992,7 +3995,7 @@ async function readTrack(file) {
 async function getDaySnow(r, day) {
   // Readings can arrive days late, so a recent day is looked up again soon and an older one is kept for a week.
   const settled = Date.now() - Date.parse(day + 'T12:00:00Z') > 5 * DAY, keep = (k, fn) => memo(`${k}:${r.id}:${day}${settled ? '' : ':new'}`, settled ? 7 * DAY : H, fn);
-  const eve = new Date(Date.parse(day + 'T12:00:00Z') - DAY).toISOString().slice(0, 10), sn = hasSnotel(r) ? await getSnotel(r).catch(() => null) : null, st = sn?.station;
+  const eve = new Date(Date.parse(day + 'T12:00:00Z') - DAY).toISOString().slice(0, 10), sn = hasSnotel(r) ? await getSnotel(r) : null, st = sn?.station; // a failed station lookup must not be remembered as "no gauge"
   const gauge = async () => {
     if (!st) return null;
     const j = await Net.json(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(st.triplet)}&elements=SNWD&duration=HOURLY&beginDate=${eve}%2007:00&endDate=${day}%2007:00`);

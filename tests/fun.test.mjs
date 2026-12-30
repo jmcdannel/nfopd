@@ -116,6 +116,20 @@ test('two files from one day add up, and the same file twice does not', () => {
   const old = { id: 'brundage', near: ['brundage'], day: '2027-01-03', vert: 1, runs: 1, mins: 1, prof: [1, 2] };
   assert.equal(addDay([old], file(0, 4))[0].runs, 4, 'a day saved before parts existed is replaced');
 });
+test('recordings that overlap: the longer copy counts, and a minute of overlap still adds up', () => {
+  const file = (from, to, runs) => ({ id: 'brundage', near: ['brundage'], day: '2027-01-03', vert: runs * 1000, runs, mins: (to - from) * 60, prof: [1, 5, 1], s: T0 + from * 36e5, e: T0 + to * 36e5 });
+  const runs = (...f) => f.reduce(addDay, [])[0].runs, day = file(0, 7, 20), am = file(0, 3, 8), pm = file(2.98, 7, 12);
+  assert.equal(runs(day, am), 20);
+  assert.equal(runs(am, day), 20);
+  assert.equal(runs(am, pm), 20);
+  assert.equal(runs(am, pm, day), 20);
+});
+test('a point a minute keeps its real vertical', () => {
+  const pts = [], up = [1700, 1900, 2100, 2300], down = [2000, 1700]; let t = T0;
+  for (let l = 0; l < 5; l++) for (const ele of [...up, ...down]) pts.push({ t: t += 6e4, lat: 45, lon: -116, ele });
+  const slow = rideStats(pts).vert, fast = rideStats(pts.map((p, i) => ({ ...p, t: T0 + i * 36e5 }))).vert;
+  assert.equal(slow, fast, 'nothing is treated as a glitch');
+});
 test('hourly snow ignores a one-hour spike', () => {
   const v = Array.from({ length: 24 }, (_, i) => 40 + Math.floor(i / 4));
   assert.equal(hourlyGain(v), 5);
