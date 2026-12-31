@@ -1,6 +1,6 @@
 // NFOPD service worker: makes the site installable and lets it open offline.
-// The page is always fetched fresh when there's a connection (every deploy shows up at once);
-// the cached copy is only the fallback. Forecast data is not cached here: the app keeps its own
+// The page is fetched fresh when there's a good connection (every deploy shows up at once);
+// the cached copy is the fallback when it's slow or gone. Forecast data is not cached here: the app keeps its own
 // copy in the browser and falls back to it for up to three days.
 const V = 'nfopd-shell-v4';
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.ico', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
@@ -33,7 +33,10 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     const key = ['/compare', '/methods'].includes(url.pathname) ? url.pathname : '/';
     const known = key !== '/' || url.pathname === '/' || url.pathname === '/index.html';
-    e.respondWith(fetch(req).then(r => { if (r.ok && known) save(key, r.clone()); return r; }).catch(() => caches.match(key).then(hit => hit || caches.match('/'))));
+    // On a very slow connection the saved page opens after 4 seconds; the new one is still fetched and kept for next time.
+    const net = fetch(req).then(r => { if (r.ok && known) save(key, r.clone()); return r; }), copy = () => caches.match(key).then(hit => hit || caches.match('/'));
+    e.waitUntil(net.catch(() => {}));
+    e.respondWith(Promise.race([net, new Promise(res => setTimeout(res, 4000)).then(copy).then(hit => hit || net)]).catch(copy));
     return;
   }
   // Icons and the manifest: answer from the cache, refresh in the background.

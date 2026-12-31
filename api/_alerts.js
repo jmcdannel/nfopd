@@ -26,7 +26,8 @@ function facts(report, models) {
 // The notification for one device, or null when none of its favorites qualify. The biggest number leads.
 function message(sub, byId, day) {
   const best = x => Math.max(x.fell ?? 0, x.coming ?? 0);
-  const hits = sub.favs.map(id => ({ r: RBYID[id], ...byId[id] })).filter(x => x.r && best(x) >= sub.min).sort((a, b) => best(b) - best(a));
+  const favs = new Set(sub.favs.map(id => RBYID[id]).filter(Boolean)); // an old id leads to the resort it became
+  const hits = [...favs].map(r => ({ r, ...byId[r.id] })).filter(x => best(x) >= sub.min).sort((a, b) => best(b) - best(a));
   if (!hits.length) return null;
   const line = x => {
     const fell = x.fell >= 1 ? `${fmtIn(x.fell)}" new` : '', coming = x.coming >= 1 ? `${fmtIn(x.coming)}" ${fell ? 'more ' : ''}expected in the next 24 hours` : '';

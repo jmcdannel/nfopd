@@ -30,6 +30,7 @@ Forecasts for North American resorts are read at an upper-mountain point for eac
 - **Avalanche danger**: avalanche.org centers (US) and Avalanche Canada.
 - **Resorts**: each resort's own snow report and webcam images (see `REPORTS` and `CAMS` in `nfopd.html`).
 - **Ski area list**: [OpenSkiMap](https://openskimap.org), data © OpenStreetMap contributors (ODbL).
+- **Skiable acres and lifts**: Wikipedia's [Comparison of North American ski resorts](https://en.wikipedia.org/wiki/Comparison_of_North_American_ski_resorts) (CC BY-SA), typed into `SIZE` in `nfopd.html`. Many figures date from 2019.
 - **Local forecasters**: each avalanche center's mountain-weather discussion (avalanche.org), plus the latest post from free independent forecasters: Jim Steenburgh (Wasatch Weather Weenies), Chris Tomer, Mike Weissbluth (SnowAlarm), Cliff Mass, Daniel Swain (Weather West), Jim Woodmencey (MountainWeather.com) and Powderchasers. NFOPD shows a short excerpt and links to the original. NWAC, CAIC, Utah Avalanche Center and Avalanche Canada weather forecasts are linked, not fetched.
 
 ## What NFOPD adds
