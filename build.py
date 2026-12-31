@@ -60,7 +60,7 @@ def sentry_snippet(dsn: str) -> str:
         "addEventListener('load',function(){var s=document.createElement('script');s.src=" + json.dumps(SENTRY_SDK) + ";s.crossOrigin='anonymous';"
         "s.onload=function(){removeEventListener('error',hold);removeEventListener('unhandledrejection',hold);"
         "Sentry.init({dsn:" + json.dumps(dsn) + ",release:" + json.dumps(release) + ","
-        "environment:location.hostname==='nfopd.vercel.app'?'production':'development',sendDefaultPii:false,"
+        "environment:/^(www\\.)?nfopd(\\.vercel)?\\.app$/.test(location.hostname)?'production':'development',sendDefaultPii:false,"
         "ignoreErrors:['ResizeObserver loop','Load failed','Failed to fetch','NetworkError'],"
         "integrations:[Sentry.feedbackIntegration({autoInject:false,colorScheme:'light',showBranding:false,isNameRequired:false,isEmailRequired:false,"
         "formTitle:'Send feedback',messagePlaceholder:'What went wrong, or what would make NFOPD better?',submitButtonLabel:'Send',successMessageText:'Thanks. Got it.'})]});"
