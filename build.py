@@ -60,7 +60,7 @@ def sentry_snippet(dsn: str) -> str:
         "addEventListener('load',function(){var s=document.createElement('script');s.src=" + json.dumps(SENTRY_SDK) + ";s.crossOrigin='anonymous';"
         "s.onload=function(){removeEventListener('error',hold);removeEventListener('unhandledrejection',hold);"
         "Sentry.init({dsn:" + json.dumps(dsn) + ",release:" + json.dumps(release) + ","
-        "environment:location.hostname==='nfopd.vercel.app'?'production':'development',sendDefaultPii:false,"
+        "environment:/^(www\\.)?nfopd(\\.vercel)?\\.app$/.test(location.hostname)?'production':'development',sendDefaultPii:false,"
         "ignoreErrors:['ResizeObserver loop','Load failed','Failed to fetch','NetworkError'],"
         "integrations:[Sentry.feedbackIntegration({autoInject:false,colorScheme:'light',showBranding:false,isNameRequired:false,isEmailRequired:false,"
         "formTitle:'Send feedback',messagePlaceholder:'What went wrong, or what would make NFOPD better?',submitButtonLabel:'Send',successMessageText:'Thanks. Got it.'})]});"
@@ -99,7 +99,7 @@ assert blocks and page.count("// server:start\n") == page.count("// server:end\n
     "const CATALOG = " + json.dumps(json.dumps(json.loads(catalog), ensure_ascii=False, separators=(",", ":")), ensure_ascii=False) + ";\n"
     + "".join(blocks)
     + "module.exports = { RESORTS, RBYID, REPORTS, AGG, blendOf, reportFor, setFor, round, fmtIn, ft2m: f => f / 3.28084,\n"
-    "  async readReport(a) { DOMParser ??= (await import('linkedom')).DOMParser; return readReport(a); } };\n", "utf-8")
+    "  async readReport(a) { DOMParser ??= (await import('linkedom')).DOMParser; return readReport(a, false); } };\n", "utf-8")
 print("api/_resorts.js written")
 
 snap_path = HERE / "snapshot.json"

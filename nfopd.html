@@ -502,6 +502,7 @@ dialog.viewer .vact a { color: #cfe3ff; }
 .meter { display: block; height: 4px; border-radius: 2px; background: var(--rule-2); overflow: hidden; margin-top: 4px; max-width: 160px; }
 .meter i { display: block; height: 100%; width: var(--v); background: var(--c); }
 /* Run list: a trail sign, the run, a corduroy tag when it was groomed, and its status */
+.run-old { margin: 0; max-width: 60ch; font-weight: 600; color: var(--warn); }
 .runs { --run-green: #1E9A53; --run-blue: #1F6FD6; display: grid; gap: 22px; }
 .run-group h4 { display: flex; align-items: center; gap: 10px; margin: 0; padding-bottom: 8px; border-bottom: 2px solid var(--rule-2); font: 800 22px/1.1 var(--f-sign); }
 .run-group .sign { flex: none; }
@@ -773,7 +774,8 @@ const omFor = r => r?.om ? r.om : !r || r.country === 'US' || r.country === 'CA'
 // Resort snow reports and webcams: read from each resort's own website.
 // Each report adapter fetches the resort's page or feed and returns
 // { new24, new48, new7d, overnight, base, summit, season, liftsOpen, liftsTotal, runsOpen, runsTotal, status, conditions, updated, comment }.
-// Readers that know the resort's runs also return runs: [{ name, level, groomed, open }], every run and not just the groomed ones, and runsAt.
+// Readers that know the resort's runs also return runs: [{ name, level, groomed, open }], every run and not just the groomed ones, runsAt
+// (when the resort last updated them, as text) and runsT (the same as a time, so an old list can say so).
 // level is the difficulty, or the mountain when the resort lists no difficulty. status replaces the word "Open" (Sun Valley says "Expected").
 const strip = h => h == null ? null : String(h).replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&Prime;/g, '″').replace(/&rsquo;/g, '’').replace(/&lsquo;/g, '‘').replace(/&ldquo;/g, '“').replace(/&rdquo;/g, '”').replace(/&ndash;/g, '–').replace(/&mdash;/g, '—').replace(/&hellip;/g, '…').replace(/&deg;/g, '°').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, n) => +n > 31 && +n < 0x110000 ? String.fromCodePoint(+n) : m).replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
 const yt = id => `https://i.ytimg.com/vi/${id}/maxresdefault_live.jpg`;
@@ -800,14 +802,17 @@ function runsFromTable(head, rows) {
     open: status < 0 || !c[status] ? null : !/clos/i.test(c[status]) })));
 }
 const some = a => a.length ? a : null;
+// Run lists are downhill only. Each reader drops what its feed marks as Nordic, and every report's list passes through here to catch the rest by name or level.
+const NORDIC = /\bnordic|cross[- ]?country|snowshoe/i;
+const downhillRuns = runs => runs ? some(runs.filter(g => !NORDIC.test(g.name) && !NORDIC.test(g.level || ''))) : null;
 // One name for each difficulty: feeds say "novice", "GREEN_CIRCLE", "blue_black" and so on. Anything unknown is kept as it is.
 const RUN_LEVELS = [
-  ['Beginner', /^(novice|beginner|easiest|green( circle)?)$/], ['Lower intermediate', /^green blue$/], ['Intermediate', /^(intermediate|blue( square)?)$/],
-  ['Upper intermediate', /^(advanced intermediate|double blue( square)?|blue black)$/], ['Advanced', /^(advanced|black( diamond)?)$/],
-  ['Expert', /^(expert|high exposure|double black( diamond)?)$/], ['Terrain park', /^(terrain )?parks?$/],
+  ['Beginner', /^(novice|beginner|easy|easiest|green( circle)?)$/], ['Lower intermediate', /^green blue$/], ['Intermediate', /^(intermediate|more difficult|blue( square)?)$/],
+  ['Upper intermediate', /^(advanced intermediate|double blue( square)?|blue black)$/], ['Advanced', /^(advanced|very difficult|most difficult|black( diamond)?)$/],
+  ['Expert', /^(expert|extreme|high exposure|double black( diamond)?)$/], ['Terrain park', /^((terrain )?parks?|freestyle)$/],
 ];
 function runLevel(raw) {
-  const t = String(raw ?? '').replace(/_/g, ' ').trim();
+  const t = String(raw ?? '').replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim();
   return t ? RUN_LEVELS.find(([, re]) => re.test(t.toLowerCase()))?.[0] || t : null;
 }
 // Groups runs by difficulty, easiest first and A to Z inside each: [['Beginner', [run, …]], …]. Runs with no level come last under null.
@@ -839,9 +844,69 @@ function runsSunValley(rows) {
   return some(rows.map(r => { const [name, ...rest] = r.cells.filter(Boolean); return { name, rest, mountain: r.mountain, st: rest.map(c => c.match(/^trail (expected|open|closed)/i)?.[1]).find(Boolean)?.toLowerCase() }; })
     .filter(r => r.st).map(r => ({ name: r.name, level: r.mountain, groomed: r.rest.some(c => /^groomed$/i.test(c)), open: r.st !== 'closed', ...(r.st === 'expected' ? { status: 'Expected' } : {}) })));
 }
+// MTNPowder (Schweitzer, Palisades, Mammoth, Steamboat and others): trails under each mountain area, Grooming "Yes" or "No".
+function runsMtnPowder(R) {
+  const list = x => [].concat(x ?? []), yes = v => /^yes$/i.test(v || '');
+  const trails = list(R?.MountainAreas).filter(a => !NORDIC.test(a?.Name || '')).flatMap(a => list(a?.Trails)).filter(t => (t?.Name || t?.TrailName) && !yes(t.Nordic) && !yes(t.Touring) && !NORDIC.test(t.TrailIcon || ''));
+  if (!trails.some(t => /^(yes|no)$/i.test(t.Grooming || ''))) return null;
+  return trails.map(t => {
+    const st = String(t.StatusEnglish || t.Status || ''), icon = runLevel(t.TrailIcon), known = RUN_LEVELS.some(([l]) => l === icon);
+    return { name: t.Name || t.TrailName, level: known ? icon : runLevel(t.Difficulty), groomed: yes(t.Grooming), open: !st || st === '--' ? null : /open|expected/i.test(st), ...(/expected/i.test(st) ? { status: 'Expected' } : {}) };
+  });
+}
+// Aspen's four mountains: a grooming feed of areas, each with trails that carry isOpen and isGroomed.
+function runsAspen(j) {
+  const root = Array.isArray(j) ? j[0] : j, trails = (root?.areas || []).filter(a => !NORDIC.test(a?.name || '')).flatMap(a => a?.trails || []).filter(t => t?.name && typeof t.isGroomed === 'boolean' && !/uphill/i.test(t.name));
+  return some(trails.map(t => ({ name: t.name, level: runLevel(t.difficulty), groomed: t.isGroomed, open: typeof t.isOpen === 'boolean' ? t.isOpen : null })));
+}
+// Brundage: each row is a name, a color word and one status: "Groomed This Morning", "Groomed Last Night", "Open", "On Hold" or "Closed".
+// Rows without a color are lifts.
+function runsBrundage(rows) {
+  const color = /^(green|blue|black|double black|freestyle|terrain park)$/i, st = /^(groomed\b.*|open|on hold|closed)$/i;
+  return some(rows.map(r => r.filter(Boolean)).map(([name, ...rest]) => ({ name, level: rest.find(c => color.test(c)), st: rest.find(c => st.test(c)) })).filter(r => r.name && r.level && r.st)
+    .map(r => ({ name: r.name, level: runLevel(r.level), groomed: /^groomed/i.test(r.st), open: /^(groomed|open)/i.test(r.st), ...(/hold/i.test(r.st) ? { status: 'On hold' } : {}) })));
+}
+// Grand Targhee: each trail's own words in page order, for example ['Rock Garden', 'Groomed (AM)', 'Open', 'Intermediate'].
+function runsTarghee(rows) {
+  const level = /^(beginner|intermediate|advanced|expert)$/i;
+  const nordic = /^(classic track set|hamster loop|snowdrift loop|rick['’]s basin loop)$/i; // in case the page's Nordic heading changes
+  return some(rows.filter(r => r.length > 2 && !nordic.test(r[0]) && r.some(w => level.test(w)) && r.some(w => /^(open|closed)$/i.test(w)))
+    .map(r => ({ name: r[0], level: runLevel(r.find(w => level.test(w))), groomed: r.some(w => /^groomed\b/i.test(w)), open: r.some(w => /^open$/i.test(w)) })));
+}
+// Tamarack: its Nordic Center's trails, from nordic-pulse.com and the resort's Nordic map. "Discovery" is also a downhill run, so it only goes when
+// the table around it is mostly Nordic trails.
+const TAMARACK_NORDIC = /^(access|bluebird|chickadee|cottage trail|eagle|flicker( connector)?|golden ?eye|heron|kestrel|lodge trail|meadow park|merlin|osprey|pelican|perch|ray['’]?s trail|red ?tail|sandhill|wolf track|wolverine|woodpecker)$/i;
+function tamarackDownhill(runs) {
+  const keep = runs.filter(g => !TAMARACK_NORDIC.test(g.name));
+  return keep.length < runs.length / 2 ? [] : keep;
+}
 // groom:pure-end
 // A table cell's text. Icons count: with no text of its own, the cell reads as its icon's label.
 const cellText = el => { const own = el.textContent.replace(/\s+/g, ' ').trim(), i = own ? null : el.querySelector('img[alt], [aria-label], [title]'); return own || (i && (i.getAttribute('alt') || i.getAttribute('aria-label') || i.getAttribute('title')) || '').trim(); };
+// For run lists that aren't tables: starts at each difficulty word (or icon label), climbs to the block that also holds a status,
+// and returns that block's words in page order. A block with two difficulties holds more than one trail, so it's left out.
+// Grand Targhee's Nordic trails look like any other, so whatever follows a "Nordic" heading is skipped until the next downhill area.
+function trailWords(doc) {
+  const level = /^(beginner|intermediate|advanced|expert)$/i, status = /^(open|closed)$/i, seen = new Set(), out = [];
+  const downhill = /^(blackfoot|colter|dreamcatcher|terrain park\b.*|sacajawea|shoshone|huckleberry|uphill access|mary['’]s)$/i;
+  let nordic = false;
+  const words = el => { const w = []; (function walk(n) { for (const c of n.childNodes) { if (c.nodeType === 3) { const t = c.textContent.replace(/\s+/g, ' ').trim(); if (t) w.push(t); }
+    else if (c.nodeType === 1 && !/^(script|style)$/i.test(c.tagName)) { const l = c.getAttribute('alt') || c.getAttribute('aria-label') || c.getAttribute('title'); if (l && !c.textContent.trim()) w.push(l.trim()); else walk(c); } } })(el); return w; };
+  for (const el of doc.querySelectorAll('body *')) {
+    const own = el.textContent.length < 60 ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+    if (/^nordic( (trails?|center|area))?$/i.test(own)) nordic = true; else if (downhill.test(own)) nordic = false;
+    if (nordic || el.children.length || !level.test((el.textContent.trim() || el.getAttribute('alt') || el.getAttribute('aria-label') || el.getAttribute('title') || '').trim())) continue;
+    for (let b = el.parentElement, i = 0; b && i < 6; b = b.parentElement, i++) {
+      const w = words(b); if (w.filter(x => level.test(x)).length > 1) break;
+      if (w.length > 2 && w.some(x => status.test(x)) && !level.test(w[0])) { if (!seen.has(b)) { seen.add(b); out.push(w); } break; }
+    }
+  }
+  return out;
+}
+// Reads a run list without letting a problem in it take the resort's snow report down too.
+const tryRuns = f => { try { return f(); } catch { return null; } };
+// When a run list was updated: its text for the page, and its time if the text is a date we can read.
+const runsWhen = v => { const t = v ? Date.parse(v) : NaN; return isNaN(t) ? { runsAt: null, runsT: null } : { runsAt: fmtTime(t), runsT: t }; };
 // MTNPowder: the feed behind many Alterra and independent resort report pages. The public token comes
 // from the resort's own feed config each time, so nothing secret lives here.
 function mtnPowder(slug, page) {
@@ -858,7 +923,8 @@ function mtnPowder(slug, page) {
         base: n(S.BaseArea?.BaseIn) ?? n(S.SnowBaseRangeIn), summit: n(S.SummitArea?.BaseIn), season: n(S.SeasonTotalIn),
         liftsOpen: P.num(S.TotalOpenLifts), liftsTotal: P.num(S.TotalLifts), runsOpen: P.num(S.TotalOpenTrails), runsTotal: P.num(S.TotalTrails),
         status: P.num(S.TotalOpenLifts) > 0 ? 'Open' : (R.OperatingStatus || null), conditions: S.BaseConditions && S.BaseConditions !== '--' ? S.BaseConditions : null,
-        updated: S.LastUpdate ? fmtTime(S.LastUpdate.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) : null, comment: strip(S.Report) };
+        updated: S.LastUpdate ? fmtTime(S.LastUpdate.replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) : null, comment: strip(S.Report),
+        runs: tryRuns(() => runsMtnPowder(R)), ...runsWhen(String(R.LastUpdate || S.LastUpdate || '').replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) };
     },
   };
 }
@@ -880,7 +946,7 @@ function reportPal(base, name, page) {
     const j = JSON.parse(text), rw = j.currentConditions?.resortwide || {}, loc = j.currentConditions?.resortLocations?.location?.[0] || {}, inch = o => P.num(o?.inches);
     return { overnight: inch(loc.snowOverNight), new24: inch(loc.snow24Hours), new48: inch(loc.snow48Hours), new7d: inch(loc.snow7Days), season: inch(loc.snowSeasonTotal), base: inch(loc.base),
       liftsOpen: P.num(rw.numLiftsOpen), liftsTotal: P.num(rw.numLiftsTotal), runsOpen: P.num(rw.numTrailsOpen), runsTotal: P.num(rw.numTrailsTotal),
-      status: j.operations?.resortStatus || null, updated: j.updated ? fmtTime(j.updated) : null, comment: strip(typeof j.comments === 'string' ? j.comments : Array.isArray(j.comments?.comment) ? j.comments.comment.map(c => c?.text).filter(Boolean).join('\n\n') : j.comments?.comment), runs: runsReportPal(j) };
+      status: j.operations?.resortStatus || null, updated: j.updated ? fmtTime(j.updated) : null, comment: strip(typeof j.comments === 'string' ? j.comments : Array.isArray(j.comments?.comment) ? j.comments.comment.map(c => c?.text).filter(Boolean).join('\n\n') : j.comments?.comment), runs: tryRuns(() => runsReportPal(j)), ...runsWhen(j.updated) };
   } };
 }
 // "mc__" report blocks (Snowbasin, the same markup as Sun Valley).
@@ -912,11 +978,12 @@ function rcr(host, page) {
   } };
 }
 function aspenFeed(mtn, page) {
-  return { page, url: `https://www.aspensnowmass.com/AspenSnowmass/SnowReport/Feed?mountain=${mtn}`, parse(text) {
+  return { page, url: `https://www.aspensnowmass.com/AspenSnowmass/SnowReport/Feed?mountain=${mtn}`,
+    extra: { groom: `https://www.aspensnowmass.com/AspenSnowmass/GroomingReport/Feed?mountain=${mtn}` }, parse(text, raw) {
     let j = JSON.parse(text); if (Array.isArray(j)) j = j[0] || {};
     const i = o => P.num(o?.inches ?? o);
     return { new24: i(j.snow24Hours), new48: i(j.snow48Hours), new7d: i(j.snow7Days), base: i(j.snowBase), liftsOpen: P.num(j.lifts?.openCount), liftsTotal: P.num(j.lifts?.totalCount),
-      runsOpen: P.num(j.trails?.openCount), runsTotal: P.num(j.trails?.totalCount), status: j.status || null, updated: j.lastUpdated ? fmtTime(j.lastUpdated) : null, comment: strip(j.today) };
+      runsOpen: P.num(j.trails?.openCount), runsTotal: P.num(j.trails?.totalCount), status: j.status || null, updated: j.lastUpdated ? fmtTime(j.lastUpdated) : null, comment: strip(j.today), runs: tryRuns(() => runsAspen(JSON.parse(raw.groom))) };
   } };
 }
 // SnoCountry resort feed (resort-submitted, inches).
@@ -956,19 +1023,19 @@ const REPORTS = {
         const block = [...doc.querySelectorAll('.sr-report__block')].find(b => /chair lifts/i.test(b.querySelector('.sr-report__subtitle')?.textContent || ''));
         const rows = block ? [...block.querySelectorAll('tbody tr')] : [], liftsOpen = stat['lifts open'] ?? rows.filter(tr => /open/i.test(tr.querySelector('td')?.textContent || '') && !/clos/i.test(tr.querySelector('td')?.textContent || '')).length;
         // Trails table: Trail, Difficulty, Condition ("Groomed" or blank), Status. Cells can be icons, so their labels count as text.
-        let runs = null, runsAt = null;
+        let runs = null, when = {};
         for (const t of doc.querySelectorAll('table')) {
-          const got = runsFromTable([...t.querySelectorAll('thead th, thead td')].map(h => h.textContent), [...t.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(cellText)));
+          const got = runsFromTable([...t.querySelectorAll('thead th, thead td')].map(h => h.textContent), [...t.querySelectorAll('tbody tr')].filter(tr => !tr.querySelector('img[src*="hiking"]')).map(tr => [...tr.children].map(cellText))); // the hiking icon marks a Nordic trail
           if (!got) continue;
-          runs = [...(runs || []), ...got];
+          runs = some([...(runs || []), ...tamarackDownhill(got)]);
           const d = (t.closest('.sr-report__block')?.textContent || '').match(/Last update:\s*(\d{4})\/(\d\d)\/(\d\d) (\d\d:\d\d)/i);
-          if (d) runsAt ??= fmtTime(`${d[1]}-${d[2]}-${d[3]}T${d[4]}`);
+          if (d && !when.runsT) when = runsWhen(`${d[1]}-${d[2]}-${d[3]}T${d[4]}`);
         }
         const note = [...doc.querySelectorAll('.sr-patrol__message p')].map(x => x.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
         return { new24: stat['24 hrs summit'] ?? null, new48: stat['48 hrs summit'] ?? null, base: stat['mid base depth'] ?? null, summit: stat['summit base depth'] ?? null,
           season: P.num(doc.querySelector('.sr-summary__total-value')?.textContent), liftsOpen, liftsTotal: rows.length || null, runsOpen: stat['runs open'] ?? null, runsTotal: null,
           status: liftsOpen ? 'Open' : 'Closed', updated: (doc.querySelector('.sr-summary__updated')?.textContent || '').replace(/^\s*Last update:\s*/i, '').trim() || null,
-          conditions: stat['last storm total summit'] != null ? `Last storm ${stat['last storm total summit']}" at the summit` : null, comment: note.join('\n\n') || null, runs, runsAt };
+          conditions: stat['last storm total summit'] != null ? `Last storm ${stat['last storm total summit']}" at the summit` : null, comment: note.join('\n\n') || null, runs, ...when };
       }
       const v = label => P.num(P.re(text, new RegExp('(\\d+(?:\\.\\d+)?)\\s*["″]\\s*' + label, 'i')));
       const lifts = [...doc.querySelectorAll('.mWPSList.type_lift .liftItem')], trails = [...doc.querySelectorAll('.trailItem')];
@@ -982,13 +1049,18 @@ const REPORTS = {
   },
   brundage: {
     page: 'https://brundage.com/on-the-mountain/snow-report/', url: 'https://brundage.com/wp-json/brundage/v1/app-data',
-    parse(text) {
+    extra: { groom: 'https://brundage.com/on-the-mountain/grooming-report/' },
+    parse(text, raw) {
       const j = JSON.parse(text), s = j.snow || {}, w = j.weather || {};
       const lifts = Array.isArray(j.lifts) ? j.lifts : Object.values(j.lifts || {}), trails = Array.isArray(j.trails) ? j.trails : Object.values(j.trails || {});
-      const open = a => a.filter(x => /^open/i.test(x.status || '')).length;
+      const open = a => a.filter(x => /^(open|groomed)/i.test(x.status || '')).length; // a groomed trail's status is "Groomed This Morning"
+      const groom = raw.groom && tryRuns(() => {
+        const g = P.doc(raw.groom), at = (g.body?.textContent || '').match(/updated[^\d]{0,20}(\d{1,2}\/\d{1,2}\/\d{2,4})\s*(?:at\s*)?(\d{1,2}:\d\d\s*[ap]m)/i);
+        return { runs: runsBrundage([...g.querySelectorAll('tr')].map(tr => [...tr.children].map(cellText))), ...runsWhen(at && `${at[1]} ${at[2]}`) };
+      });
       return { overnight: P.num(s.freshSince5), new24: P.num(s.twentyFourHour), new48: P.num(s.fortyEightHour), new7d: P.num(s.sevenDay), base: P.num(s.baseDepth), summit: P.num(s.summitDepth), season: P.num(s.seasonTotal),
         liftsOpen: open(lifts), liftsTotal: lifts.length || null, runsOpen: open(trails), runsTotal: trails.length || null,
-        status: w.currentWeatherTitle || (open(lifts) ? 'Open' : 'Closed'), updated: s.lastUpdated || null, comment: strip(w.currentWeatherDescription) };
+        status: w.currentWeatherTitle || (open(lifts) ? 'Open' : 'Closed'), updated: s.lastUpdated || null, comment: strip(w.currentWeatherDescription), ...groom };
     },
   },
   'bogus-basin': {
@@ -1041,7 +1113,7 @@ const REPORTS = {
       return { overnight: P.num(sr.new_snow_since_4pm), new24: P.num(sr.summit?.['24h']), new48: P.num(sr.summit?.['48h']), base: P.num(sr.base?.depth), summit: P.num(sr.summit?.depth), season: P.num(sr.summit?.season_total),
         liftsOpen: P.num(poll('operations_lifts')), liftsTotal: lifts.length || null, runsOpen: P.num(poll('operations_trails')), runsTotal: sum(lifts.map(l => Object.keys(l.slopes || {}).length)) || null,
         status: strip(poll('operations_hoursofweekday')), conditions: cond || null, updated: (j.last_updated_display || d.last_updated_display || j.last_updated || '').replace(/,\s*\d{4}/, '') || null,
-        comment: [strip(d.comments), strip(d.snow_weather_notes)].filter(Boolean).join('\n\n') || null, runs: runsLookout(lifts) };
+        comment: [strip(d.comments), strip(d.snow_weather_notes)].filter(Boolean).join('\n\n') || null, runs: tryRuns(() => runsLookout(lifts)) };
     },
   },
   'lost-trail': {
@@ -1099,12 +1171,13 @@ const REPORTS = {
   },
   'grand-targhee': {
     page: 'https://www.grandtarghee.com/the-mountain/cams-conditions/mountain-report', url: 'https://www.grandtarghee.com/the-mountain/cams-conditions/mountain-report',
-    parse(html) {
+    extra: { trails: 'https://www.grandtarghee.com/the-mountain/cams-conditions/lifts-trails-report' },
+    parse(html, raw) {
       const doc = P.doc(html), stat = label => { for (const d of doc.querySelectorAll('dl.mountain-report-snow__stats > div')) if ((d.querySelector('dt')?.textContent || '').trim().toLowerCase() === label) return P.num(d.querySelector('dd')?.textContent); return null; };
       const donuts = [...doc.querySelectorAll('section.mountain-report-lifts figure.donut, figure.donut')];
       const dn = i => [P.num(donuts[i]?.querySelector('.donut__number')?.textContent), P.num(P.re(donuts[i]?.querySelector('figcaption')?.textContent || '', /of\s*(\d+)/))];
       const [lo, lt] = dn(0), [ro, rt] = dn(1);
-      return { overnight: stat('overnight'), new24: stat('24 hr'), new48: stat('48 hr'), base: stat('base depth'), season: stat('season'), liftsOpen: lo, liftsTotal: lt, runsOpen: ro, runsTotal: rt,
+      return { runs: raw.trails ? tryRuns(() => runsTarghee(trailWords(P.doc(raw.trails)))) : null, overnight: stat('overnight'), new24: stat('24 hr'), new48: stat('48 hr'), base: stat('base depth'), season: stat('season'), liftsOpen: lo, liftsTotal: lt, runsOpen: ro, runsTotal: rt,
         status: ro ? 'Open' : 'Closed', conditions: P.txt(doc, 'p.mountain-report-hero__sky'),
         updated: (() => { const t = doc.querySelector('p.mountain-report-hero__time time')?.getAttribute('datetime'); return t ? fmtTime(t, 'America/Denver') : null; })(),
         comment: [strip(doc.querySelector('#block-alert-bar .field--name-field-copy')?.innerHTML), strip(doc.querySelector('.field--name-field-daily-report')?.innerHTML)].filter(Boolean).join('\n\n') || null };
@@ -1139,14 +1212,14 @@ const REPORTS = {
       status: P.num(o.lifts?.open) > 0 ? 'Open' : 'Closed', updated: c.updated_at ? fmtTime(String(c.updated_at).replace(' ', 'T')) : null, comment: c.notes || null };
   } },
   snowbird: powdrDor('api.snowbird.com', 'https://www.snowbird.com/the-mountain/mountain-report/'),
-  'jackson-hole': { page: 'https://www.jacksonhole.com/mountain-report', urls: { main: 'https://jacksonhole-prod.zaneray.com/api/snow.json', lifts: 'https://jacksonhole-prod.zaneray.com/api/trail-lift.json' }, parse(text, raw) {
+  'jackson-hole': { page: 'https://www.jacksonhole.com/mountain-report', url: 'https://jacksonhole-prod.zaneray.com/api/snow.json', extra: { lifts: 'https://jacksonhole-prod.zaneray.com/api/trail-lift.json' }, parse(text, raw) {
     const j = JSON.parse(text), sn = j.snow || j, top = sn.tramSummit || {}, mid = sn.midMountain || {}, v = o => P.num(o?.value);
-    let lt = {}; try { lt = JSON.parse(raw.lifts); } catch { lt = {}; }
+    let lt = {}; try { lt = JSON.parse(raw.lifts) || {}; } catch { lt = {}; }
     const lo = P.num(lt.liftStatus?.openLifts);
     return { overnight: v(top.newSnowSince6am), new24: v(top.newSnowLast24H), new48: v(top.newSnowLast48H), new7d: v(top.newSnowLast7D), base: v(mid.totalSnowDepth), summit: v(top.totalSnowDepth), season: v(top.seasonTotalSnow),
       liftsOpen: lo, liftsTotal: P.num(lt.liftStatus?.totalLifts), runsOpen: P.num(lt.trailStatus?.openTrails), runsTotal: P.num(lt.trailStatus?.totalTrails),
       status: lo > 0 ? 'Open' : 'Closed', updated: (sn.lastModified || j.lastModified) ? fmtTime(sn.lastModified || j.lastModified) : null, comment: strip(sn.detail) || null,
-      runs: runsJackson(lt), runsAt: lt.lastModified && !isNaN(Date.parse(lt.lastModified)) ? fmtTime(lt.lastModified) : null };
+      runs: tryRuns(() => runsJackson(lt)), ...runsWhen(lt.lastModified) };
   } },
   'big-sky': reportPal('https://www.bigskyresort.com', 'bs', 'https://www.bigskyresort.com/the-mountain/mountain-report'),
   'arapahoe-basin': mtnPowder('arapahoe-basin', 'https://www.arapahoebasin.com/snow-report/'),
@@ -1179,7 +1252,7 @@ const REPORTS = {
   } },
 };
 // server:end
-// Season passes, 2026-27, US and Canada only. Refresh every fall: resorts change passes. Checked Dec 29, 2026 against
+// Season passes, 2026-27, US and Canada only. Refresh every fall: resorts change passes. Checked Dec 30, 2026 against
 // zrankings.com (Epic), skiracing.com and megapass.info (Ikon) and indyskipass.com (Indy). Left out: Indy's "Allied" areas
 // (discounts, not days) and hills the catalog doesn't list. Some areas come with limited days or only on some pass levels.
 const PASSES = {
@@ -1399,9 +1472,10 @@ const snowFraction = (twF, tF) => { const [x, lo] = twF != null ? [twF, 31] : [t
 const snowHour = (p, tF, twF) => (!p || tF == null ? 0 : p * snowFraction(twF, tF) * snowRatio(tF));
 // The conversion for whole model sets and ensembles runs on the server (api/snow.js), so phones get daily totals, not megabytes of hours.
 const SNOW_HOST = 'https://nfopd.vercel.app';
+const OWN_API = /(^|\.)(vercel|nfopd)\.app$/; // the site itself, at any of its addresses: call its own /api
 async function snowApi(q, meta = {}) {
   const qs = Object.entries(q).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(',') : v}`).join('&');
-  if (Net.mode !== 'proxy' || !/\.vercel\.app$/.test(location.hostname)) return Net.json(`${SNOW_HOST}/api/snow?${qs}`);
+  if (Net.mode !== 'proxy' || !OWN_API.test(location.hostname)) return Net.json(`${SNOW_HOST}/api/snow?${qs}`);
   for (const wait of [0, 4000, 11000]) {
     if (wait) await sleep(wait);
     const r = await fetchT('/api/snow?' + qs, 45000);
@@ -1679,7 +1753,7 @@ const DAILY_HOST = 'https://nfopd.vercel.app';
 async function getDaily(region) {
   return memo('daily:' + region, 30 * MIN, async () => {
     const q = 'region=' + encodeURIComponent(region);
-    if (Net.mode === 'proxy' && /(^|\.)nfopd\.vercel\.app$/.test(location.hostname)) {
+    if (Net.mode === 'proxy' && /(^|\.)nfopd(\.vercel)?\.app$/.test(location.hostname)) {
       const r = await fetchT('/api/daily?' + q, 60000);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `${r.status} from NFOPD Daily`);
@@ -2164,12 +2238,16 @@ async function getReport(r) {
 }
 // server:start
 // One fresh read of a resort's report, with no caching (checkReports needs to see failures, not old copies).
-async function readReport(a) {
+async function readReport(a, extras = true) {
   const out = { source: a.page || a.url };
   if (a.load) return Object.assign(out, await a.load());
   const raw = {};
   for (const [k, url] of Object.entries(a.urls || { main: a.url })) raw[k] = await Net.text(url, { accept: a.accept });
-  return Object.assign(out, a.parse(raw.main, raw));
+  // extra pages add to a report (its run list, say) and may fail, or take over 8 seconds, without losing the rest; the alert job skips them
+  if (extras) await Promise.all(Object.entries(a.extra || {}).map(async ([k, url]) => { try { raw[k] = await Promise.race([Net.text(url), new Promise((_, no) => setTimeout(no, 8000))]); } catch { /* the report stands without it */ } }));
+  Object.assign(out, a.parse(raw.main, raw));
+  if (out.runs) out.runs = downhillRuns(out.runs);
+  return out;
 }
 const P = {
   num(s) { if (s == null) return null; const m = String(s).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; },
@@ -3259,7 +3337,7 @@ function runListHtml(runs, show) {
   const groups = runsByLevel(runs).map(([level, list]) => [level, list, list.filter(RUN_SHOW[show][1])]).filter(([, , shown]) => shown.length);
   if (!groups.length) return `<p class="empty">The resort lists no ${show} runs right now.</p>`;
   return groups.map(([level, list, shown]) => `<section class="run-group"><h4>${SIGN[level] || ''}<span>${esc(level || 'Other runs')}</span><span class="run-count">${list.filter(g => g.groomed).length} of ${list.length} groomed</span></h4>
-    <ul>${shown.map(g => `<li${g.open === false ? ' class="shut"' : ''}><span class="run-name">${esc(g.name)}</span>${g.groomed ? '<span class="cord">Groomed</span>' : ''}<span class="run-st${g.open ? ' on' : ''}">${g.open == null ? '' : g.open ? esc(g.status || 'Open') : 'Closed'}</span></li>`).join('')}</ul></section>`).join('');
+    <ul>${shown.map(g => `<li${g.open === false ? ' class="shut"' : ''}><span class="run-name">${esc(g.name)}</span>${g.groomed ? '<span class="cord">Groomed</span>' : ''}<span class="run-st${g.open ? ' on' : ''}">${g.open == null ? '' : esc(g.status || (g.open ? 'Open' : 'Closed'))}</span></li>`).join('')}</ul></section>`).join('');
 }
 function drawRuns(el, x, r) {
   if (!el) return;
@@ -3268,7 +3346,8 @@ function drawRuns(el, x, r) {
     return;
   }
   let show = 'all';
-  el.innerHTML = `<section class="sec"><div class="sec-head"><h3>Runs and grooming</h3>${x.runsAt ? `<span class="src">Updated ${esc(x.runsAt)}</span>` : ''}</div>
+  el.innerHTML = `<section class="sec"><div class="sec-head"><h3>Runs and grooming</h3>${x.runsAt || x.updated ? `<span class="src">Updated ${esc(x.runsAt || x.updated)}</span>` : ''}</div>
+    ${x.runsT && Date.now() - x.runsT > DAY ? `<p class="run-old">The resort hasn't updated this list since ${esc(x.runsAt)}, so today's grooming may be different.</p>` : ''}
     <div class="controls"><div class="seg" role="group" aria-label="Show runs">${Object.entries(RUN_SHOW).filter(([k]) => k !== 'open' || x.runs.some(g => g.open != null)).map(([k, [l, f]]) => `<button type="button" data-runs="${k}" aria-pressed="${k === show}">${l} <b>${x.runs.filter(f).length}</b></button>`).join('')}</div></div>
     <div class="runs">${runListHtml(x.runs, show)}</div></section>`;
   el.querySelector('.seg').onclick = e => {
@@ -3326,7 +3405,10 @@ const TRAIL_MAP = {
   'mt-baker': 'https://www.mtbaker.us/the-mountain/trail-map/', crystal: 'https://www.crystalmountainresort.com/the-mountain/trail-maps', 'mt-bachelor': 'https://www.mtbachelor.com/the-mountain/maps/winter-lift-trail-map/',
   palisades: 'https://www.palisadestahoe.com/mountain-information/trail-maps', mammoth: 'https://www.mammothmountain.com/on-the-mountain/winter-trail-map', taos: 'https://www.skitaos.com/mountain/lifts-trails',
 };
-const GROOMING = { 'bogus-basin': 'https://bogusbasin.org/your-mountain/trails-grooming/', 'pebble-creek': 'https://pebblecreekskiarea.com/trail-map/', 'wolf-creek': 'https://wolfcreekski.com/grooming-report-2/' };
+// Resorts whose readers return a run list. The daily report check says when one stops doing so.
+const RUN_LISTS = new Set(['tamarack', 'brundage', 'schweitzer', 'lookout-pass', 'sun-valley', 'grand-targhee', 'jackson-hole', 'big-sky', 'brighton', 'summit-west', 'aspen-mountain', 'aspen-highlands', 'buttermilk', 'aspen-snowmass',
+  'palisades', 'mammoth', 'june-mountain', 'bear-mountain', 'steamboat', 'winter-park-resort', 'deer-valley-resort', 'solitude-mountain-resort', 'crystal', 'arapahoe-basin']);
+const GROOMING = { brundage: 'https://brundage.com/on-the-mountain/grooming-report/', 'grand-targhee': 'https://www.grandtarghee.com/the-mountain/cams-conditions/lifts-trails-report', alta: 'https://www.alta.com/lift-terrain-status',  'bogus-basin': 'https://bogusbasin.org/your-mountain/trails-grooming/', 'pebble-creek': 'https://pebblecreekskiarea.com/trail-map/', 'wolf-creek': 'https://wolfcreekski.com/grooming-report-2/' };
 function tabTrailMap(el, r) {
   const own = TRAIL_MAP[r.id], card = (url, title, text) => `<a class="mapcard" href="${esc(url)}" target="_blank" rel="noopener">${TRAILS}<span><b>${title} ${ICON.out}</b><span class="mute small">${text}</span></span></a>`;
   el.innerHTML = `<div class="mapcards">${own ? card(own, `${esc(r.name)} trail map`, `The official map, on ${esc(host(own))}`) : r.site ? card(r.site, `${esc(r.name)}'s website`, `No direct trail map link yet. Look for it on ${esc(host(r.site))}`) : ''}
@@ -3745,7 +3827,7 @@ const inches = n => `${n} ${n === '1' ? 'inch' : 'inches'}`;
 const EXCUSES = {
   boss: {
     fresh: [n => `Can't make it in. Something came up. About ${inches(n)} of it.`, () => `Working remotely today. The signal's bad on the lift.`, () => `I've come down with something. So did the snow.`, () => `Moving our 9:00 to never. Happy to circle back in spring.`, n => `Out sick. Symptoms include ${inches(n)} of new snow.`],
-    ahead: [n => `I feel something coming on. Around ${inches(n)} of it.`, () => `Heads up: I'm going to be sick later this week.`, () => `Blocking my calendar. The mountains started it.`, () => `I have a prior commitment. It's still falling.`],
+    ahead: [n => `I feel something coming on. Around ${inches(n)} of it.`, () => `Heads up: I'm going to be sick later this week.`, () => `Blocking my calendar. The mountains started it.`, () => `I have a prior commitment. It just hasn't landed yet.`],
   },
   friends: {
     fresh: [() => `No friends on powder days. See you at lunch.`, () => `I'd wait for you, but I won't.`, () => `I saved you a seat. It's in the lodge.`, n => `I love you all. I love ${inches(n)} more.`, () => `If you can read this, you're already late.`],
@@ -3821,7 +3903,8 @@ function drawExcuse(c, { line, r, fact, date }) {
   // The facts.
   g.fillStyle = '#07345F'; g.font = `700 42px ${sign}`; g.fillText(fact.label.toUpperCase(), 72, 700);
   g.fillStyle = ink; g.font = `800 360px ${sign}`; g.fillText(fact.n, 62, 980); const nw = g.measureText(fact.n).width; g.font = `800 150px ${sign}`; g.fillText('"', 72 + nw, 830);
-  let ns = 78; do { ns -= 4; g.font = `800 ${ns}px ${sign}`; } while (g.measureText(r.name).width > 660 && ns > 40); g.fillText(r.name, 72, 1212);
+  let ns = 78; do { ns -= 4; g.font = `800 ${ns}px ${sign}`; } while (g.measureText(r.name).width > 740 && ns > 44);
+  let nm = r.name; while (g.measureText(nm).width > 740) nm = nm.replace(/…$/, '').slice(0, -1).trimEnd() + '…'; g.fillText(nm, 72, 1212);
   g.fillStyle = '#41566E'; g.font = `500 32px ${body}`; let src = `${fact.src} · ${date}`; while (g.measureText(src).width > 660 && src.length > 30) src = `${src.split(' · ')[0].slice(0, -2).trimEnd()}… · ${date}`.replace('……', '…'); g.fillText(src, 72, 1264);
   g.textAlign = 'right'; g.fillStyle = ink; g.font = `italic 800 60px ${sign}`; g.fillText('NFOPD', W - 72, 1212); g.fillStyle = '#41566E'; g.font = `500 28px ${body}`; g.fillText('nfopd.vercel.app', W - 72, 1264); g.textAlign = 'left';
 }
@@ -3837,12 +3920,19 @@ function guessWindow(days) {
   return w.length === 3 && w.every(d => d.v != null) && total >= 3 ? { from: w[0].key, to: w[2].key, keys: w.map(d => d.key), v: total } : null;
 }
 // New snow at the gauge: each day's gain in depth, added up. A day the snow settled counts as zero. depths: { 'YYYY-MM-DD': inches },
-// each an end-of-day reading, so the day before the window is needed too. Null when any reading is missing.
+// each an end-of-day reading, so the day before the window is needed too. Null when any reading is missing or can't be real:
+// a sensor that jumps 4 feet up or 2 feet down in a day is faulty, and must not settle a round.
 function gaugeGain(depths, from, to) {
   const next = k => new Date(Date.parse(k + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10), prev = k => new Date(Date.parse(k + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
   let s = 0;
-  for (let k = from; k <= to; k = next(k)) { const a = depths[prev(k)], b = depths[k]; if (a == null || b == null) return null; s += Math.max(0, b - a); }
+  for (let k = from; k <= to; k = next(k)) { const a = depths[prev(k)], b = depths[k]; if (a == null || b == null || b - a > 48 || a - b > 24) return null; s += Math.max(0, b - a); }
   return s;
+}
+// The Weather Service grid often stops partway through a day. A half-covered day would count as a low forecast, so only days
+// with every hour (23 on the day clocks change) are kept. keyOf: hour index -> day key.
+function wholeDays(snow, keyOf) {
+  const n = {}; snow.forEach((v, i) => { if (v != null) n[keyOf(i)] = (n[keyOf(i)] || 0) + 1; });
+  return snow.map((v, i) => n[keyOf(i)] >= 23 ? v : null);
 }
 // Who came closest: 'you', 'nfopd' or 'nws'; a tie for first lists everyone in it.
 function guessWinners(g) {
@@ -3851,14 +3941,16 @@ function guessWinners(g) {
 }
 // guess:pure-end
 const guesses = () => { const g = store.get('guesses', []); return Array.isArray(g) ? g : []; };
-const saveGuess = g => store.set('guesses', [...guesses().filter(x => !(x.id === g.id && x.from === g.from)), g].slice(-60));
+// One guess per gauge and storm: neighboring resorts can share a gauge, and one storm shouldn't count twice.
+const saveGuess = g => store.set('guesses', [...guesses().filter(x => !(x.st.triplet === g.st.triplet && x.from === g.from)), g].slice(-60));
 const WHO = { you: 'You', nfopd: 'NFOPD', nws: 'The Weather Service' };
 const dates = (a, b) => `${dayLabel(a).dow} ${dayLabel(a).md} to ${dayLabel(b).dow} ${dayLabel(b).md}`;
 // The forecast for the gauge itself, not the summit, so everyone is guessing the same spot.
 async function gaugeForecast(r) {
   const sn = await getSnotel(r); if (!sn) return null;
   const st = sn.station, at = { id: 'gauge:' + st.triplet, country: 'US', region: r.region, lat: st.lat, lon: st.lon, flat: st.lat, flon: st.lon, base: st.elev, summit: st.elev };
-  const [m, grid] = await Promise.all([getModels(at), getNwsGrid(at).catch(() => null)]);
+  let [m, grid] = await Promise.all([getModels(at), getNwsGrid(at).catch(() => null)]);
+  if (grid?.snow) { const keys = grid.snow.map((_, i) => dayKey(grid.t0 + i * H, grid.tz)); grid = { ...grid, snow: wholeDays(grid.snow, i => keys[i]) }; }
   return { st, tz: m.tz, days: buildDays(m, grid, 'summit').filter(d => !d.past) };
 }
 function guessResult(g) {
@@ -3877,7 +3969,7 @@ async function guessPanel(r) {
   let f; try { f = await gaugeForecast(r); } catch (e) { return fill('f-guess', errBox('The gauge forecast', e)); }
   const here = () => $('#main').dataset.resort === r.id && $('#f-guess'); if (!here()) return;
   if (!f) return fill('f-guess', '<p class="empty">There is no snow gauge close enough to settle a guess here.</p>');
-  const today = dayKey(Date.now(), f.tz), mine = guesses().filter(g => g.id === r.id), open = mine.find(g => g.got == null && !g.void && g.to >= today), last = mine.filter(g => g.got != null || g.void).sort((a, b) => b.from.localeCompare(a.from))[0];
+  const today = dayKey(Date.now(), f.tz), mine = guesses().filter(g => g.st.triplet === f.st.triplet), open = mine.find(g => g.got == null && !g.void && g.to >= today), last = mine.filter(g => g.got != null || g.void).sort((a, b) => b.from.localeCompare(a.from))[0];
   const wait = mine.find(g => g.got == null && !g.void && g.to < today);
   const tail = (wait ? `<p>Waiting for the ${esc(wait.st.name)} gauge to report ${esc(dates(wait.from, wait.to))}.</p>` : '') + (last ? guessResult(last) : '') + guessRecord();
   const w = guessWindow(f.days);
@@ -3936,13 +4028,13 @@ function drawGuessNote() {
 }
 
 // ---------------------------------------------------------------- your ski days: files from Slopes and Ski Tracks
-// Files are read on this device and never uploaded. Only the day's totals are kept: no route and no coordinates.
+// Files are read on this device and never uploaded. Only the day's totals and times are kept: no route and no coordinates.
 // tracks:pure-start
 function parseGpx(text) {
   const out = [];
-  for (const m of text.matchAll(/<(?:\w+:)?trkpt\b([^>]*)>([\s\S]*?)<\/(?:\w+:)?trkpt>/g)) {
+  for (const m of text.matchAll(/<(?:\w+:)?trkpt\b([^>]*[^>/])>([\s\S]*?)<\/(?:\w+:)?trkpt>/g)) {
     const at = k => +(m[1].match(new RegExp(`\\b${k}\\s*=\\s*["']([^"']+)["']`))?.[1] ?? NaN), in_ = k => m[2].match(new RegExp(`<(?:\\w+:)?${k}>\\s*([^<\\s]+)\\s*<`))?.[1];
-    const p = { t: Date.parse(in_('time') || ''), lat: at('lat'), lon: at('lon'), ele: +(in_('ele') ?? NaN) };
+    const time = in_('time') || '', p = { t: Date.parse(/T.*(Z|[+-]\d\d:?\d\d)$/i.test(time) ? time : time + 'Z'), lat: at('lat'), lon: at('lon'), ele: +(in_('ele') ?? NaN) };
     if ([p.t, p.lat, p.lon, p.ele].every(Number.isFinite)) out.push(p);
   }
   return out;
@@ -3978,7 +4070,10 @@ function splitDays(points) {
 // A descent of 45 m (150 ft) or more is a run.
 function rideStats(pts) {
   if (pts.length < 10) return null;
-  const e = pts.map((_, i) => { const w = pts.slice(Math.max(0, i - 2), i + 3); return w.reduce((s, p) => s + p.ele, 0) / w.length; });
+  // A lost GPS fix can write an altitude of 0 for a point or two. Those would read as huge runs, so they take their neighbors' height.
+  // Points far apart in time can really differ that much: nobody on skis or a lift drops 8 m every second for long.
+  const near = i => pts.slice(Math.max(0, i - 2), i + 3).map(p => p.ele), ok = pts.map((p, i) => { const m = middle(near(i)); return Math.abs(p.ele - m) > Math.max(60, 8 * Math.max((pts[i + 1] || p).t - p.t, p.t - (pts[i - 1] || p).t) / 1000) ? m : p.ele; });
+  const e = ok.map((_, i) => { const w = ok.slice(Math.max(0, i - 2), i + 3); return w.reduce((s, v) => s + v, 0) / w.length; });
   const turns = [e[0]]; let hi = e[0], lo = e[0], dir = 0;
   for (const x of e) {
     if (dir >= 0 && x > hi) hi = x; if (dir <= 0 && x < lo) lo = x;
@@ -3988,10 +4083,27 @@ function rideStats(pts) {
   if (dir) turns.push(dir > 0 ? hi : lo);
   let vert = 0, runs = 0;
   for (let i = 1; i < turns.length; i++) { const d = turns[i - 1] - turns[i]; if (d > 0) { vert += d; if (d >= 45) runs++; } }
-  const n = Math.min(120, e.length), prof = Array.from({ length: n }, (_, i) => Math.round(e[Math.round(i * (e.length - 1) / (n - 1))]));
-  return { vert: Math.round(vert * 3.28084), runs, mins: Math.round((pts[pts.length - 1].t - pts[0].t) / 6e4), prof };
+  return { vert: Math.round(vert * 3.28084), runs, mins: Math.round((pts[pts.length - 1].t - pts[0].t) / 6e4), prof: thin(e).map(Math.round), s: pts[0].t, e: pts[pts.length - 1].t };
 }
 const middle = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+const thin = a => { const n = Math.min(120, a.length); return Array.from({ length: n }, (_, i) => a[Math.round(i * (a.length - 1) / (n - 1))]); };
+// Adds one file's day to the list. A morning and an afternoon file add up to one day; two recordings
+// that share more than half of the shorter one's time are the same skiing, and the longer one counts.
+function addDay(list, g) {
+  const { s, e, ...day } = g, was = list.find(d => d.day === g.day && (d.near || [d.id]).includes(g.id)), rest = list.filter(d => d !== was);
+  const same = p => Math.min(p.e, e) - Math.max(p.s, s) > Math.min(p.e - p.s, e - s) / 2, had = was?.parts || [];
+  if (had.some(p => same(p) && p.e - p.s > e - s)) return list;
+  const parts = [...had.filter(p => !same(p)), { s, e, vert: g.vert, runs: g.runs, prof: g.prof }].sort((a, b) => a.s - b.s), sum = k => parts.reduce((t, p) => t + p[k], 0);
+  const all = { ...day, id: was?.id || g.id, vert: sum('vert'), runs: sum('runs'), mins: Math.round((Math.max(...parts.map(p => p.e)) - parts[0].s) / 6e4), prof: thin(parts.flatMap(p => p.prof)), parts };
+  return [...rest, all].sort((a, b) => b.day.localeCompare(a.day));
+}
+// New snow from hourly depths: the most the depth rose above the first reading. A one-hour jump of more than
+// 4 inches from the readings around it is a sensor glitch, and takes their value.
+function hourlyGain(v) {
+  if (v.length < 18) return null;
+  const m = v.map((x, i) => { const w = middle(v.slice(Math.max(0, Math.min(i - 1, v.length - 3)), Math.max(3, i + 2))); return Math.abs(x - w) > 4 ? w : x; });
+  return Math.max(0, Math.max(...m) - m[0]);
+}
 // tracks:pure-end
 // What a resort said each morning this device looked, so an imported day can show it. Resorts don't publish old reports.
 function logClaim(r, v) {
@@ -4021,27 +4133,26 @@ async function readTrack(file) {
 }
 // Snow in the 24 hours to 7 am that day: what the nearest gauge measured, and what NFOPD's blend of that time's model runs said the day before.
 async function getDaySnow(r, day) {
-  return memo(`daysnow:${r.id}:${day}`, 7 * DAY, async () => {
-    const eve = new Date(Date.parse(day + 'T12:00:00Z') - DAY).toISOString().slice(0, 10), sn = hasSnotel(r) ? await getSnotel(r).catch(() => null) : null, st = sn?.station;
-    const gauge = async () => {
-      if (!st) return null;
-      const j = await Net.json(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(st.triplet)}&elements=SNWD&duration=HOURLY&beginDate=${eve}%2007:00&endDate=${day}%2007:00`);
-      const v = (j[0]?.data?.[0]?.values || []).filter(x => x.value != null).map(x => x.value);
-      return v.length >= 18 ? Math.max(0, Math.max(...v) - v[0]) : null;
-    };
-    const said = async () => {
-      const back = Math.ceil((Date.now() - Date.parse(eve + 'T00:00:00Z')) / DAY) + 1; if (back > 92) return null; // the archive reads back 92 days
-      const om = Object.fromEntries(Object.entries(omFor(r)).filter(([, id]) => !MODELS[id]?.trial)), at = st || { lat: r.flat, lon: r.flon };
-      const h = (await Net.json(`https://previous-runs-api.open-meteo.com/v1/forecast?latitude=${at.lat}&longitude=${at.lon}&hourly=precipitation_previous_day1,temperature_2m_previous_day1&models=${Object.keys(om).join(',')}&past_days=${back}&forecast_days=1&timezone=auto&temperature_unit=fahrenheit&precipitation_unit=inch`)).hourly;
-      const idx = h.time.map((t, i) => t > `${eve}T07:00` && t <= `${day}T07:00` ? i : -1).filter(i => i >= 0), vals = {};
-      for (const [k, id] of Object.entries(om)) { const p = h['precipitation_previous_day1_' + k], t = h['temperature_2m_previous_day1_' + k]; if (p && t && idx.length === 24 && idx.every(i => p[i] != null && t[i] != null)) vals[id] = sum(idx.map(i => snowHour(p[i], t[i]))); }
-      return round(blendOf(vals)?.v, 1);
-    };
-    const [g, f] = await Promise.allSettled([gauge(), said()]);
-    if (g.status === 'rejected' && f.status === 'rejected') throw g.reason;
-    if (g.status === 'rejected' || f.status === 'rejected') return Promise.reject(g.reason || f.reason);
-    return { st: st ? { name: st.name, km: st.km } : null, got: g.value, said: f.value };
-  });
+  // Readings can arrive days late, so a recent day is looked up again soon and an older one is kept for a week.
+  const settled = Date.now() - Date.parse(day + 'T12:00:00Z') > 5 * DAY, keep = (k, fn) => memo(`${k}:${r.id}:${day}${settled ? '' : ':new'}`, settled ? 7 * DAY : H, fn);
+  const eve = new Date(Date.parse(day + 'T12:00:00Z') - DAY).toISOString().slice(0, 10), sn = hasSnotel(r) ? await getSnotel(r) : null, st = sn?.station; // a failed station lookup must not be remembered as "no gauge"
+  const gauge = async () => {
+    if (!st) return null;
+    const j = await Net.json(`https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=${encodeURIComponent(st.triplet)}&elements=SNWD&duration=HOURLY&beginDate=${eve}%2007:00&endDate=${day}%2007:00`);
+    const v = (j[0]?.data?.[0]?.values || []).filter(x => x.value != null).map(x => x.value);
+    return hourlyGain(v);
+  };
+  const said = async () => {
+    const back = Math.ceil((Date.now() - Date.parse(eve + 'T00:00:00Z')) / DAY) + 1; if (back > 92) return null; // the archive reads back 92 days
+    const om = Object.fromEntries(Object.entries(omFor(r)).filter(([, id]) => !MODELS[id]?.trial)), at = st || { lat: r.flat, lon: r.flon };
+    const h = (await Net.json(`https://previous-runs-api.open-meteo.com/v1/forecast?latitude=${at.lat}&longitude=${at.lon}&hourly=precipitation_previous_day1,temperature_2m_previous_day1&models=${Object.keys(om).join(',')}&past_days=${back}&forecast_days=1&timezone=auto&temperature_unit=fahrenheit&precipitation_unit=inch`)).hourly;
+    const idx = h.time.map((t, i) => t > `${eve}T07:00` && t <= `${day}T07:00` ? i : -1).filter(i => i >= 0), vals = {};
+    for (const [k, id] of Object.entries(om)) { const p = h['precipitation_previous_day1_' + k], t = h['temperature_2m_previous_day1_' + k]; if (p && t && idx.length === 24 && idx.every(i => p[i] != null && t[i] != null)) vals[id] = sum(idx.map(i => snowHour(p[i], t[i]))); }
+    return round(blendOf(vals)?.v, 1);
+  };
+  const [g, f] = await Promise.allSettled([keep('daygauge', gauge), keep('daysaid', said)]);
+  if (g.status === 'rejected' && f.status === 'rejected') throw g.reason;
+  return { st: st ? { name: st.name, km: st.km } : null, got: g.value, said: f.value, err: g.reason || f.reason };
 }
 function profSvg(p) {
   const lo = Math.min(...p), hi = Math.max(...p), pt = p.map((v, i) => `${(i * 300 / (p.length - 1)).toFixed(1)} ${(80 - 66 * (v - lo) / Math.max(1, hi - lo)).toFixed(1)}`);
@@ -4050,15 +4161,16 @@ function profSvg(p) {
 function renderTracks(main) {
   main.innerHTML = `<section class="sky band"><div class="wrap" style="gap:16px"><h1 class="hero-title">Your ski days</h1><p class="hero-sub">Add a day from Slopes or Ski Tracks and see it next to the snow that fell, and what NFOPD said the day before.</p>
       <div class="drop" id="drop"><input type="file" id="t-file" class="sr-only" multiple tabindex="-1" aria-hidden="true"><button type="button" class="btn primary" id="t-add">Add ski days</button>
-        <p class="small">Choose GPX files, or Ski Tracks' own SKIZ files. They're read on this device and never uploaded. Only the totals are kept, not where you went.</p><div id="t-say" role="status"></div></div>
+        <p class="small">Choose GPX files, or Ski Tracks' own SKIZ files. They're read on this device and never uploaded. Only the totals and start and end times are kept, not where you went.</p><div id="t-say" role="status"></div></div>
       <details><summary><b>How to get the file</b></summary><p><b>Slopes:</b> open the recording in your Logbook, tap the three dots, then Export As, then GPX. Pick Active Time if it asks.</p><p><b>Ski Tracks:</b> open the day in History, tap Share, then choose GPX or SKIZ. GPX may need the paid version.</p></details></div></section>
     <section class="band"><div class="wrap" id="t-days"></div></section>`;
   const inp = $('#t-file'), drop = $('#drop'), add = async files => {
-    const say = $('#t-say'), bad = []; let n = 0; say.innerHTML = '<p class="loading">Reading</p>';
+    const say = $('#t-say'), bad = [], added = new Set(); say.innerHTML = '<p class="loading">Reading</p>';
     for (const f of files) {
-      try { const got = await readTrack(f); store.set('days', [...skiDays().filter(d => !got.some(g => g.day === d.day && (d.near || [d.id]).includes(g.id))), ...got].sort((a, b) => b.day.localeCompare(a.day))); n += got.length; }
+      try { const got = await readTrack(f); store.set('days', got.reduce(addDay, skiDays())); got.forEach(g => added.add(g.day + g.id)); }
       catch (e) { bad.push(`${f.name} ${e.message || e}.`); }
     }
+    const n = added.size;
     if (say.isConnected) { say.innerHTML = `${n ? `<p><b>Added ${n} ${n === 1 ? 'day' : 'days'}.</b></p>` : ''}${bad.map(b => `<p class="err">${esc(b)}</p>`).join('')}`; drawDays(); }
   };
   $('#t-add').onclick = () => inp.click();
@@ -4085,7 +4197,7 @@ function drawDays() {
   (async () => { for (const box of boxes) { // one at a time: the gauge service refuses bursts
     if (!box.isConnected) return;
     const d = list[+box.dataset.day], r = RBYID[d.id], claim = claims[d.id + '|' + d.day];
-    let x = null, err = ''; try { x = await getDaySnow(r, d.day); } catch (e) { err = errText(e); }
+    let x = null, err = ''; try { x = await getDaySnow(r, d.day); if (x.err) err = errText(x.err); } catch (e) { err = errText(e); }
     const rows = [[x?.st ? `Measured at the ${esc(x.st.name)} gauge` : null, x?.got], ['NFOPD, the day before', x?.said], ["The resort's report", claim]].filter(([k, v]) => k && v != null);
     box.innerHTML = (rows.length ? `<p><b>New snow, 24 hours to 7 am</b></p><dl class="day-snow">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${fmtIn(v)}"</dd>`).join('')}</dl>` : '') + (err ? `<p>${err}</p>` : rows.length ? '' : '<p class="empty">No snow records for that morning.</p>');
   } })();
@@ -4112,7 +4224,7 @@ function banner(html) { const b = $('#banner'); b.innerHTML = html; b.hidden = !
 // Powder alerts: a morning push notification when a favorite has new snow or expects it (api/push.js, api/alerts.js).
 // The website only. The signup is this browser's push address, its favorites, the threshold and its time zone.
 const Alerts = {
-  key: null, busy: false, err: '', timer: 0,
+  key: null, busy: false, err: '', timer: 0, queue: Promise.resolve(),
   ios: /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
   able: 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
   get on() { return store.get('alerts', false) === true; },
@@ -4136,14 +4248,28 @@ const Alerts = {
       await old.unsubscribe(); return reg.pushManager.subscribe(opts); // made with a key the server no longer uses
     }
   },
-  // Sends the signup when anything in it changed, and once a week regardless.
-  async save() {
-    const sub = (await this.address()).toJSON(), body = JSON.stringify({ sub: { endpoint: sub.endpoint, keys: sub.keys }, favs: state.favs, min: this.min, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
-    const was = store.get('alertSaved', null), sig = hash(body);
-    if (was?.sig === sig && Date.now() - was.t < 7 * DAY) return;
-    const r = await fetchT('/api/push', 20000, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
-    if (!r.ok) throw new Error(`${r.status} from the alert service`);
-    store.set('alertSaved', { sig, t: Date.now() });
+  // Saves and turning off run one at a time, so an older signup can't land after a newer one, or bring alerts back.
+  inTurn(fn) { const p = this.queue.then(fn); this.queue = p.catch(() => {}); return p; },
+  // Sends the signup when anything in it changed, and once a day regardless, in case the server dropped it.
+  save(starting = false) {
+    return this.inTurn(async () => {
+      for (const last of [false, true]) {
+        if (!this.on && !starting) return;
+        const reg = await this.address(), sub = reg.toJSON(), body = JSON.stringify({ sub: { endpoint: sub.endpoint, keys: sub.keys }, favs: state.favs, min: this.min, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+        const was = store.get('alertSaved', null), sig = hash(this.key + body);
+        if (was?.sig === sig && Date.now() - was.t < DAY) return;
+        const r = await fetchT('/api/push', 20000, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+        if (r.ok) return store.set('alertSaved', { sig, t: Date.now() });
+        if (r.status !== 410 || last) throw new Error(`${r.status} from the alert service`);
+        await reg.unsubscribe(); // this push address has expired: get a new one and try again
+      }
+    });
+  },
+  // Gives up this browser's push address, here first: from then on nothing can arrive, even if telling the server fails.
+  async drop() {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (!sub) return;
+    const { endpoint } = sub; await sub.unsubscribe();
+    await fetchT('/api/push', 8000, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) }).catch(() => {});
   },
   async act(fn, fail) {
     this.busy = true; this.err = ''; this.draw();
@@ -4154,17 +4280,12 @@ const Alerts = {
     const asked = Notification.requestPermission(); // first, while the tap still counts as one (Safari)
     return this.act(async () => {
       if (await asked !== 'granted') return;
-      await this.save(); store.set('alerts', true);
+      try { await this.save(true); } catch (e) { await this.drop().catch(() => {}); throw e; } // the server may have saved it before the connection failed
+      store.set('alerts', true); this.favsChanged(); // a star tapped meanwhile
     }, "Couldn't turn alerts on. Check your connection and try again.");
   },
   turnOff() {
-    return this.act(async () => {
-      const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
-      this.forget();
-      if (!sub) return;
-      const { endpoint } = sub; await sub.unsubscribe(); // from here nothing can arrive, even if the next line fails
-      await fetchT('/api/push', 8000, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) }).catch(() => {});
-    }, "Couldn't turn alerts off. Try again.");
+    return this.act(() => this.inTurn(async () => { await this.drop(); this.forget(); }), "Couldn't turn alerts off. Try again.");
   },
   setMin(v) {
     store.set('alertMin', v);
@@ -4282,7 +4403,9 @@ window.NFOPD = {
       try {
         const v = await readReport(reportFor(r)) || {};
         const fields = Object.entries(v).filter(([k, x]) => k !== 'source' && x != null && x !== '' && !(Array.isArray(x) && !x.length)).map(([k]) => k);
-        return { id, name: r.name, kind, status: fields.length ? 'ok' : 'empty', fields, source: v.source || reportFor(r)?.page || '', ms: Date.now() - t0 };
+        const has = f => (v.runs || []).filter(f).length;
+        const runs = v.runs ? { total: v.runs.length, open: has(g => g.open), groomed: has(g => g.groomed), noLevel: has(g => !g.level), at: v.runsAt || v.updated || '', old: !!v.runsT && Date.now() - v.runsT > DAY, sample: v.runs.slice(0, 2).map(g => `${g.name} (${g.level || 'no level'})`) } : null;
+        return { id, name: r.name, kind, runs, listsRuns: RUN_LISTS.has(id), status: fields.length ? 'ok' : 'empty', fields, source: v.source || reportFor(r)?.page || '', ms: Date.now() - t0 };
       } catch (e) { return { id, name: r.name, kind, status: 'error', error: String(e?.message || e).slice(0, 200), source: reportFor(r)?.page || reportFor(r)?.url || '', ms: Date.now() - t0 }; }
     };
     await Promise.all(Array.from({ length: concurrency }, async () => { while (next < todo.length) out.push(await one(todo[next++])); }));

@@ -144,6 +144,23 @@ test('the job: a report that will not load leaves the forecast to decide', async
   await run(sources({ read: async () => { throw new Error('500'); }, computeNow: async q => q.lat.map(() => ({ past: { gfs: 0 }, next: { gfs: 7 } })) }));
   assert.match(sent[0].body, /^Tamarack Resort: 7" expected/);
 });
+test("the job: yesterday's report, still up this morning, is not new snow", async () => {
+  reset(); await call('POST', signup()); sent = [];
+  const at = (h, v) => run(sources({ now: NOW + h * 36e5, read: async () => ({ new24: 8, ...v }) }));
+  assert.equal((await at(0, { season: 100, updated: 'Jan 10, 5:45 AM' })).sent, 1);
+  assert.equal((await at(24, { season: 100, base: 61, updated: 'Jan 10, 6:59 PM' })).sent, 0); // only the time and the settled base changed
+  assert.equal((await at(24.5, { season: 108, updated: 'Jan 11, 6:30 AM' })).sent, 1); // the new report arrives
+  assert.equal((await at(48, { updated: 'Jan 12' })).sent, 1); // no season total: the timestamp decides
+  assert.equal((await at(72, { updated: 'Jan 12' })).sent, 0);
+  assert.equal((await at(72.5, {})).sent, 1); // nothing to tell it apart by: believed
+});
+test('the job: a report posted after the alerts end is known the next morning', async () => {
+  reset(); await call('POST', signup()); sent = [];
+  const at = (h, season) => run(sources({ now: NOW + h * 36e5, read: async () => ({ new24: 8, season }) }));
+  assert.deepEqual(await at(5, 100), { due: 0, sent: 0, removed: 0, failed: 0 }); // 11 am: noted, nobody is alerted
+  assert.equal((await at(24, 100)).sent, 0);
+  assert.equal((await at(24.5, 108)).sent, 1);
+});
 test('the job answers only the scheduler', async () => {
   const res = { statusCode: 200, end() {} };
   await require('../api/alerts.js')({ headers: {} }, res);
