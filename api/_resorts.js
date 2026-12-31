@@ -214,6 +214,13 @@ function runsTarghee(rows) {
   return some(rows.filter(r => r.length > 2 && !nordic.test(r[0]) && r.some(w => level.test(w)) && r.some(w => /^(open|closed)$/i.test(w)))
     .map(r => ({ name: r[0], level: runLevel(r.find(w => level.test(w))), groomed: r.some(w => /^groomed\b/i.test(w)), open: r.some(w => /^open$/i.test(w)) })));
 }
+// Tamarack: its Nordic Center's trails, from nordic-pulse.com and the resort's Nordic map. "Discovery" is also a downhill run, so it only goes when
+// the table around it is mostly Nordic trails.
+const TAMARACK_NORDIC = /^(access|bluebird|chickadee|cottage trail|eagle|flicker( connector)?|golden ?eye|heron|kestrel|lodge trail|meadow park|merlin|osprey|pelican|perch|ray['’]?s trail|red ?tail|sandhill|wolf track|wolverine|woodpecker)$/i;
+function tamarackDownhill(runs) {
+  const keep = runs.filter(g => !TAMARACK_NORDIC.test(g.name));
+  return keep.length < runs.length / 2 ? [] : keep;
+}
 // groom:pure-end
 // A table cell's text. Icons count: with no text of its own, the cell reads as its icon's label.
 const cellText = el => { const own = el.textContent.replace(/\s+/g, ' ').trim(), i = own ? null : el.querySelector('img[alt], [aria-label], [title]'); return own || (i && (i.getAttribute('alt') || i.getAttribute('aria-label') || i.getAttribute('title')) || '').trim(); };
@@ -361,7 +368,7 @@ const REPORTS = {
         for (const t of doc.querySelectorAll('table')) {
           const got = runsFromTable([...t.querySelectorAll('thead th, thead td')].map(h => h.textContent), [...t.querySelectorAll('tbody tr')].filter(tr => !tr.querySelector('img[src*="hiking"]')).map(tr => [...tr.children].map(cellText))); // the hiking icon marks a Nordic trail
           if (!got) continue;
-          runs = [...(runs || []), ...got];
+          runs = some([...(runs || []), ...tamarackDownhill(got)]);
           const d = (t.closest('.sr-report__block')?.textContent || '').match(/Last update:\s*(\d{4})\/(\d\d)\/(\d\d) (\d\d:\d\d)/i);
           if (d && !when.runsT) when = runsWhen(`${d[1]}-${d[2]}-${d[3]}T${d[4]}`);
         }

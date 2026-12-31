@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 
 const page = readFileSync(new URL('../nfopd.html', import.meta.url), 'utf8');
 const block = page.match(/\/\/ groom:pure-start\n([\s\S]*?)\/\/ groom:pure-end/)?.[1];
-const { runsFromTable, runsByLevel, runLevel, runsReportPal, runsJackson, runsLookout, runsSunValley, runsMtnPowder, runsAspen, runsBrundage, runsTarghee, downhillRuns } =
-  new Function(`${block}\nreturn { runsFromTable, runsByLevel, runLevel, runsReportPal, runsJackson, runsLookout, runsSunValley, runsMtnPowder, runsAspen, runsBrundage, runsTarghee, downhillRuns };`)();
+const { runsFromTable, runsByLevel, runLevel, runsReportPal, runsJackson, runsLookout, runsSunValley, runsMtnPowder, runsAspen, runsBrundage, runsTarghee, downhillRuns, tamarackDownhill } =
+  new Function(`${block}\nreturn { runsFromTable, runsByLevel, runLevel, runsReportPal, runsJackson, runsLookout, runsSunValley, runsMtnPowder, runsAspen, runsBrundage, runsTarghee, downhillRuns, tamarackDownhill };`)();
 
 const HEAD = ['Trail', 'Difficulty', 'Condition', 'Status'];
 
@@ -96,6 +96,17 @@ test('Nordic trails are caught by name or level in any list', () => {
   assert.deepEqual(downhillRuns([g('Nordic Connector'), g('Cross Country Loop'), g('Snowshoe Trail'), g('Loop', 'Nordic'), g('Crosscut'), g('North')]).map(x => x.name), ['Crosscut', 'North']);
   assert.equal(downhillRuns([g('Nordic Loop')]), null);
   assert.equal(downhillRuns(null), null);
+});
+test('Tamarack: Nordic Center trails go, by name or by the hiking icon, and downhill Discovery stays', async () => {
+  const { createRequire } = await import('node:module');
+  const { REPORTS, readReport } = createRequire(import.meta.url)('../api/_resorts.js');
+  await readReport({ load: async () => ({}) }); // loads the server's DOM parser
+  const row = (n, icon = 'beginner') => `<tr><td>${n}</td><td><img src="/i/${icon}.svg" alt="Beginner"></td><td><img src="/i/front_loader.svg" alt="Groomed"></td><td><img src="/i/check_circle.svg" alt="Open"></td></tr>`;
+  const table = (...x) => `<table><thead><tr><th>Trail</th><th>Difficulty</th><th>Condition</th><th>Status</th></tr></thead><tbody>${x.join('')}</tbody></table>`;
+  const names = (...t) => REPORTS.tamarack.parse(`<html><body><div class="sr-summary"></div>${t.join('')}</body></html>`).runs.map(x => x.name);
+  assert.deepEqual(names(table(row('Discovery'), row('Homestead'), row('Tula Tracks'), row('Heron'), row('New Loop', 'hiking'))), ['Discovery', 'Homestead', 'Tula Tracks']);
+  assert.deepEqual(names(table(row('Discovery'), row('Homestead')), table(row('Discovery'), row('Osprey'), row('Wolf Track'))), ['Discovery', 'Homestead']);
+  assert.deepEqual(tamarackDownhill([{ name: 'Tamarack' }]).length, 1);
 });
 test('Grand Targhee: the whole report leaves out its Nordic area, wherever it sits', async () => {
   const { createRequire } = await import('node:module');
