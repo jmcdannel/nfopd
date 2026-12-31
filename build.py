@@ -99,7 +99,7 @@ assert blocks and page.count("// server:start\n") == page.count("// server:end\n
     "const CATALOG = " + json.dumps(json.dumps(json.loads(catalog), ensure_ascii=False, separators=(",", ":")), ensure_ascii=False) + ";\n"
     + "".join(blocks)
     + "module.exports = { RESORTS, RBYID, REPORTS, AGG, blendOf, reportFor, setFor, round, fmtIn, ft2m: f => f / 3.28084,\n"
-    "  async readReport(a) { DOMParser ??= (await import('linkedom')).DOMParser; return readReport(a); } };\n", "utf-8")
+    "  async readReport(a) { DOMParser ??= (await import('linkedom')).DOMParser; return readReport(a, false); } };\n", "utf-8")
 print("api/_resorts.js written")
 
 snap_path = HERE / "snapshot.json"

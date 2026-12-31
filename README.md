@@ -82,14 +82,14 @@ Visitors turn alerts on under their favorites on the home page. There are no acc
 | Resort | Snow report | Webcams |
 | --- | --- | --- |
 | Tamarack | Resort snow report page, with every run and its grooming | 5 YouTube live cams |
-| Brundage | Brundage app-data JSON | 6 stills, 4 live streams |
+| Brundage | Brundage app-data JSON, with every run from its grooming report | 6 stills, 4 live streams |
 | Bogus Basin | Conditions page | 9 (PrismCam, YouTube, parking cams) |
 | Sun Valley | Mountain report page, with every run and its grooming | 7 stills (Prism, HDRelay) |
-| Schweitzer | MTNPowder feed | Roundshot panorama, 6 YouTube cams |
+| Schweitzer | MTNPowder feed, with every run and its grooming | Roundshot panorama, 6 YouTube cams |
 | Silver Mountain | Snow report page | 4 stills |
 | Lookout Pass | PowderWatch JSON, with every run and its grooming | 3 live cams |
 | Lost Trail | Snow report page | Chair 1 cam, which streams only while open |
-| Grand Targhee | Mountain report page | 6 (stills and YouTube) |
+| Grand Targhee | Mountain report page, with every run from its lift and trail report | 6 (stills and YouTube) |
 | Pomerelle | Conditions page | None published |
 | Soldier Mountain | SnoCountry feed | 1 (the site blocks automated reads) |
 | Magic Mountain, Kelly Canyon | OnTheSnow feed | Kelly: 3 YouTube cams |
