@@ -781,6 +781,9 @@ function runsFromTable(head, rows) {
     open: status < 0 || !c[status] ? null : !/clos/i.test(c[status]) })));
 }
 const some = a => a.length ? a : null;
+// Run lists are downhill only. Each reader drops what its feed marks as Nordic, and every report's list passes through here to catch the rest by name or level.
+const NORDIC = /\bnordic|cross[- ]?country|snowshoe/i;
+const downhillRuns = runs => runs ? some(runs.filter(g => !NORDIC.test(g.name) && !NORDIC.test(g.level || ''))) : null;
 // One name for each difficulty: feeds say "novice", "GREEN_CIRCLE", "blue_black" and so on. Anything unknown is kept as it is.
 const RUN_LEVELS = [
   ['Beginner', /^(novice|beginner|easy|easiest|green( circle)?)$/], ['Lower intermediate', /^green blue$/], ['Intermediate', /^(intermediate|more difficult|blue( square)?)$/],
@@ -823,7 +826,7 @@ function runsSunValley(rows) {
 // MTNPowder (Schweitzer, Palisades, Mammoth, Steamboat and others): trails under each mountain area, Grooming "Yes" or "No".
 function runsMtnPowder(R) {
   const list = x => [].concat(x ?? []), yes = v => /^yes$/i.test(v || '');
-  const trails = list(R?.MountainAreas).flatMap(a => list(a?.Trails)).filter(t => (t?.Name || t?.TrailName) && !yes(t.Nordic) && !yes(t.Touring));
+  const trails = list(R?.MountainAreas).filter(a => !NORDIC.test(a?.Name || '')).flatMap(a => list(a?.Trails)).filter(t => (t?.Name || t?.TrailName) && !yes(t.Nordic) && !yes(t.Touring) && !NORDIC.test(t.TrailIcon || ''));
   if (!trails.some(t => /^(yes|no)$/i.test(t.Grooming || ''))) return null;
   return trails.map(t => {
     const st = String(t.StatusEnglish || t.Status || ''), icon = runLevel(t.TrailIcon), known = RUN_LEVELS.some(([l]) => l === icon);
@@ -832,7 +835,7 @@ function runsMtnPowder(R) {
 }
 // Aspen's four mountains: a grooming feed of areas, each with trails that carry isOpen and isGroomed.
 function runsAspen(j) {
-  const root = Array.isArray(j) ? j[0] : j, trails = (root?.areas || []).flatMap(a => a?.trails || []).filter(t => t?.name && typeof t.isGroomed === 'boolean' && !/uphill/i.test(t.name));
+  const root = Array.isArray(j) ? j[0] : j, trails = (root?.areas || []).filter(a => !NORDIC.test(a?.name || '')).flatMap(a => a?.trails || []).filter(t => t?.name && typeof t.isGroomed === 'boolean' && !/uphill/i.test(t.name));
   return some(trails.map(t => ({ name: t.name, level: runLevel(t.difficulty), groomed: t.isGroomed, open: typeof t.isOpen === 'boolean' ? t.isOpen : null })));
 }
 // Brundage: each row is a name, a color word and one status: "Groomed This Morning", "Groomed Last Night", "Open", "On Hold" or "Closed".
@@ -845,7 +848,8 @@ function runsBrundage(rows) {
 // Grand Targhee: each trail's own words in page order, for example ['Rock Garden', 'Groomed (AM)', 'Open', 'Intermediate'].
 function runsTarghee(rows) {
   const level = /^(beginner|intermediate|advanced|expert)$/i;
-  return some(rows.filter(r => r.length > 2 && r.some(w => level.test(w)) && r.some(w => /^(open|closed)$/i.test(w)))
+  const nordic = /^(classic track set|hamster loop|snowdrift loop|rick['’]s basin loop)$/i; // in case the page's Nordic heading changes
+  return some(rows.filter(r => r.length > 2 && !nordic.test(r[0]) && r.some(w => level.test(w)) && r.some(w => /^(open|closed)$/i.test(w)))
     .map(r => ({ name: r[0], level: runLevel(r.find(w => level.test(w))), groomed: r.some(w => /^groomed\b/i.test(w)), open: r.some(w => /^open$/i.test(w)) })));
 }
 // groom:pure-end
@@ -853,12 +857,17 @@ function runsTarghee(rows) {
 const cellText = el => { const own = el.textContent.replace(/\s+/g, ' ').trim(), i = own ? null : el.querySelector('img[alt], [aria-label], [title]'); return own || (i && (i.getAttribute('alt') || i.getAttribute('aria-label') || i.getAttribute('title')) || '').trim(); };
 // For run lists that aren't tables: starts at each difficulty word (or icon label), climbs to the block that also holds a status,
 // and returns that block's words in page order. A block with two difficulties holds more than one trail, so it's left out.
+// Grand Targhee's Nordic trails look like any other, so whatever follows a "Nordic" heading is skipped until the next downhill area.
 function trailWords(doc) {
   const level = /^(beginner|intermediate|advanced|expert)$/i, status = /^(open|closed)$/i, seen = new Set(), out = [];
+  const downhill = /^(blackfoot|colter|dreamcatcher|terrain park\b.*|sacajawea|shoshone|huckleberry|uphill access|mary['’]s)$/i;
+  let nordic = false;
   const words = el => { const w = []; (function walk(n) { for (const c of n.childNodes) { if (c.nodeType === 3) { const t = c.textContent.replace(/\s+/g, ' ').trim(); if (t) w.push(t); }
     else if (c.nodeType === 1 && !/^(script|style)$/i.test(c.tagName)) { const l = c.getAttribute('alt') || c.getAttribute('aria-label') || c.getAttribute('title'); if (l && !c.textContent.trim()) w.push(l.trim()); else walk(c); } } })(el); return w; };
   for (const el of doc.querySelectorAll('body *')) {
-    if (el.children.length || !level.test((el.textContent.trim() || el.getAttribute('alt') || el.getAttribute('aria-label') || el.getAttribute('title') || '').trim())) continue;
+    const own = el.textContent.length < 60 ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+    if (/^nordic( (trails?|center|area))?$/i.test(own)) nordic = true; else if (downhill.test(own)) nordic = false;
+    if (nordic || el.children.length || !level.test((el.textContent.trim() || el.getAttribute('alt') || el.getAttribute('aria-label') || el.getAttribute('title') || '').trim())) continue;
     for (let b = el.parentElement, i = 0; b && i < 6; b = b.parentElement, i++) {
       const w = words(b); if (w.filter(x => level.test(x)).length > 1) break;
       if (w.length > 2 && w.some(x => status.test(x)) && !level.test(w[0])) { if (!seen.has(b)) { seen.add(b); out.push(w); } break; }
@@ -988,7 +997,7 @@ const REPORTS = {
         // Trails table: Trail, Difficulty, Condition ("Groomed" or blank), Status. Cells can be icons, so their labels count as text.
         let runs = null, when = {};
         for (const t of doc.querySelectorAll('table')) {
-          const got = runsFromTable([...t.querySelectorAll('thead th, thead td')].map(h => h.textContent), [...t.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(cellText)));
+          const got = runsFromTable([...t.querySelectorAll('thead th, thead td')].map(h => h.textContent), [...t.querySelectorAll('tbody tr')].filter(tr => !tr.querySelector('img[src*="hiking"]')).map(tr => [...tr.children].map(cellText))); // the hiking icon marks a Nordic trail
           if (!got) continue;
           runs = [...(runs || []), ...got];
           const d = (t.closest('.sr-report__block')?.textContent || '').match(/Last update:\s*(\d{4})\/(\d\d)\/(\d\d) (\d\d:\d\d)/i);
@@ -1538,7 +1547,7 @@ const MEM = new Map();
 const INFLIGHT = new Map();
 // Data this device fetched is also kept in IndexedDB: reused while fresh, and shown (marked stale) when a source is down.
 // Bump CACHE_V whenever a cached data shape changes, so devices drop entries saved by older code.
-const CACHE_V = 'bd9d2ca6b:';
+const CACHE_V = 'bcfbbb145:';
 const Disk = {
   db: null,
   open() {
@@ -2184,7 +2193,9 @@ async function readReport(a, extras = true) {
   for (const [k, url] of Object.entries(a.urls || { main: a.url })) raw[k] = await Net.text(url, { accept: a.accept });
   // extra pages add to a report (its run list, say) and may fail, or take over 8 seconds, without losing the rest; the alert job skips them
   if (extras) await Promise.all(Object.entries(a.extra || {}).map(async ([k, url]) => { try { raw[k] = await Promise.race([Net.text(url), new Promise((_, no) => setTimeout(no, 8000))]); } catch { /* the report stands without it */ } }));
-  return Object.assign(out, a.parse(raw.main, raw));
+  Object.assign(out, a.parse(raw.main, raw));
+  if (out.runs) out.runs = downhillRuns(out.runs);
+  return out;
 }
 const P = {
   num(s) { if (s == null) return null; const m = String(s).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? +m[0] : null; },

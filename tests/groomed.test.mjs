@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 
 const page = readFileSync(new URL('../nfopd.html', import.meta.url), 'utf8');
 const block = page.match(/\/\/ groom:pure-start\n([\s\S]*?)\/\/ groom:pure-end/)?.[1];
-const { runsFromTable, runsByLevel, runLevel, runsReportPal, runsJackson, runsLookout, runsSunValley, runsMtnPowder, runsAspen, runsBrundage, runsTarghee } =
-  new Function(`${block}\nreturn { runsFromTable, runsByLevel, runLevel, runsReportPal, runsJackson, runsLookout, runsSunValley, runsMtnPowder, runsAspen, runsBrundage, runsTarghee };`)();
+const { runsFromTable, runsByLevel, runLevel, runsReportPal, runsJackson, runsLookout, runsSunValley, runsMtnPowder, runsAspen, runsBrundage, runsTarghee, downhillRuns } =
+  new Function(`${block}\nreturn { runsFromTable, runsByLevel, runLevel, runsReportPal, runsJackson, runsLookout, runsSunValley, runsMtnPowder, runsAspen, runsBrundage, runsTarghee, downhillRuns };`)();
 
 const HEAD = ['Trail', 'Difficulty', 'Condition', 'Status'];
 
@@ -66,7 +66,8 @@ test('Sun Valley: rows with a trail status, not the key or the headings', () => 
 test('MTNPowder: trails from every mountain area, by trail icon, without Nordic or uphill routes', () => {
   const t = (Name, o = {}) => ({ Name, StatusEnglish: 'open', Status: 'Open', Difficulty: 'Intermediate', TrailIcon: 'BlueSquare', Grooming: 'No', Nordic: 'No', Touring: 'No', ...o });
   assert.deepEqual(runsMtnPowder({ MountainAreas: [
-    { Name: 'Palisades Peak', Trails: [t("Bill's Boardwalk", { Grooming: 'Yes' }), t('Chute', { TrailIcon: 'DoubleBlackDiamond', Difficulty: 'Expert', StatusEnglish: 'closed' }), t('Loop', { Nordic: 'Yes' })] },
+    { Name: 'Palisades Peak', Trails: [t("Bill's Boardwalk", { Grooming: 'Yes' }), t('Chute', { TrailIcon: 'DoubleBlackDiamond', Difficulty: 'Expert', StatusEnglish: 'closed' }), t('Loop', { Nordic: 'Yes' }), t('Skate', { TrailIcon: 'NordicTrail' })] },
+    { Name: 'Nordic Center', Trails: [t('River Loop', { Grooming: 'Yes' })] },
     { Name: 'High Camp', Trails: [t('Skinny', { Touring: 'Yes' }), t('Odd Sign', { TrailIcon: 'Mystery', Difficulty: 'Very Difficult', StatusEnglish: 'expected' })] }, { Name: 'Empty' },
   ] }), [
     { name: "Bill's Boardwalk", level: 'Intermediate', groomed: true, open: true }, { name: 'Chute', level: 'Expert', groomed: false, open: false },
@@ -89,6 +90,23 @@ test('Brundage: groomed means open, on hold means not, and lifts are skipped', (
 test('Grand Targhee: AM and PM grooming, blank means not groomed', () => {
   assert.deepEqual(runsTarghee([['Rock Garden', 'Groomed (AM)', 'Open', 'Intermediate'], ['Bobcat', 'Closed', 'Expert'], ['Blackfoot', '9:00am - 3:30pm', 'Open']]),
     [{ name: 'Rock Garden', level: 'Intermediate', groomed: true, open: true }, { name: 'Bobcat', level: 'Expert', groomed: false, open: false }]);
+});
+test('Nordic trails are caught by name or level in any list', () => {
+  const g = (name, level = null) => ({ name, level, groomed: true, open: true });
+  assert.deepEqual(downhillRuns([g('Nordic Connector'), g('Cross Country Loop'), g('Snowshoe Trail'), g('Loop', 'Nordic'), g('Crosscut'), g('North')]).map(x => x.name), ['Crosscut', 'North']);
+  assert.equal(downhillRuns([g('Nordic Loop')]), null);
+  assert.equal(downhillRuns(null), null);
+});
+test('Grand Targhee: the whole report leaves out its Nordic area, wherever it sits', async () => {
+  const { createRequire } = await import('node:module');
+  const { REPORTS, readReport } = createRequire(import.meta.url)('../api/_resorts.js');
+  const trail = (n, l) => `<div class="t"><span>${n}</span><span>Groomed (AM)</span><span>Open</span><span>${l}</span></div>`;
+  const area = (n, ...x) => `<section><h3>${n}</h3><div>${x.join('')}</div></section>`;
+  const html = `<html><body><nav><a>Nordic</a></nav>${area('Blackfoot', trail('Arrowhead', 'Advanced'))}${area('Nordic', trail('Hamster Loop', 'Beginner'), trail('Brand New Loop', 'Beginner'), trail('Nordic Connector', 'Intermediate'))}${area('Mary’s', trail('K1', 'Advanced'))}</body></html>`;
+  await readReport({ load: async () => ({}) }); // loads the server's DOM parser
+  const v = REPORTS['grand-targhee'].parse('<html><body></body></html>', { trails: html });
+  assert.deepEqual(v.runs.map(x => x.name), ['Arrowhead', 'K1']);
+  assert.deepEqual(runsTarghee([['Hamster Loop', 'Groomed (AM)', 'Open', 'Beginner'], ['K1', 'Closed', 'Advanced']]).map(x => x.name), ['K1']);
 });
 test('the alert job reads the snow report without fetching run list pages', async t => {
   const { createRequire } = await import('node:module');
