@@ -1378,9 +1378,10 @@ const snowFraction = (twF, tF) => { const [x, lo] = twF != null ? [twF, 31] : [t
 const snowHour = (p, tF, twF) => (!p || tF == null ? 0 : p * snowFraction(twF, tF) * snowRatio(tF));
 // The conversion for whole model sets and ensembles runs on the server (api/snow.js), so phones get daily totals, not megabytes of hours.
 const SNOW_HOST = 'https://nfopd.vercel.app';
+const OWN_API = /(^|\.)(vercel|nfopd)\.app$/; // the site itself, at any of its addresses: call its own /api
 async function snowApi(q, meta = {}) {
   const qs = Object.entries(q).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join(',') : v}`).join('&');
-  if (Net.mode !== 'proxy' || !/\.vercel\.app$/.test(location.hostname)) return Net.json(`${SNOW_HOST}/api/snow?${qs}`);
+  if (Net.mode !== 'proxy' || !OWN_API.test(location.hostname)) return Net.json(`${SNOW_HOST}/api/snow?${qs}`);
   for (const wait of [0, 4000, 11000]) {
     if (wait) await sleep(wait);
     const r = await fetchT('/api/snow?' + qs, 45000);
@@ -1635,7 +1636,7 @@ const DAILY_HOST = 'https://nfopd.vercel.app';
 async function getDaily(region) {
   return memo('daily:' + region, 30 * MIN, async () => {
     const q = 'region=' + encodeURIComponent(region);
-    if (Net.mode === 'proxy' && /(^|\.)nfopd\.vercel\.app$/.test(location.hostname)) {
+    if (Net.mode === 'proxy' && /(^|\.)nfopd(\.vercel)?\.app$/.test(location.hostname)) {
       const r = await fetchT('/api/daily?' + q, 60000);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `${r.status} from NFOPD Daily`);
@@ -4084,7 +4085,7 @@ function banner(html) { const b = $('#banner'); b.innerHTML = html; b.hidden = !
 // Powder alerts: a morning push notification when a favorite has new snow or expects it (api/push.js, api/alerts.js).
 // The website only. The signup is this browser's push address, its favorites, the threshold and its time zone.
 const Alerts = {
-  key: null, busy: false, err: '', timer: 0,
+  key: null, busy: false, err: '', timer: 0, queue: Promise.resolve(),
   ios: /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
   able: 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window,
   get on() { return store.get('alerts', false) === true; },
@@ -4108,14 +4109,28 @@ const Alerts = {
       await old.unsubscribe(); return reg.pushManager.subscribe(opts); // made with a key the server no longer uses
     }
   },
-  // Sends the signup when anything in it changed, and once a week regardless.
-  async save() {
-    const sub = (await this.address()).toJSON(), body = JSON.stringify({ sub: { endpoint: sub.endpoint, keys: sub.keys }, favs: state.favs, min: this.min, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
-    const was = store.get('alertSaved', null), sig = hash(body);
-    if (was?.sig === sig && Date.now() - was.t < 7 * DAY) return;
-    const r = await fetchT('/api/push', 20000, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
-    if (!r.ok) throw new Error(`${r.status} from the alert service`);
-    store.set('alertSaved', { sig, t: Date.now() });
+  // Saves and turning off run one at a time, so an older signup can't land after a newer one, or bring alerts back.
+  inTurn(fn) { const p = this.queue.then(fn); this.queue = p.catch(() => {}); return p; },
+  // Sends the signup when anything in it changed, and once a day regardless, in case the server dropped it.
+  save(starting = false) {
+    return this.inTurn(async () => {
+      for (const last of [false, true]) {
+        if (!this.on && !starting) return;
+        const reg = await this.address(), sub = reg.toJSON(), body = JSON.stringify({ sub: { endpoint: sub.endpoint, keys: sub.keys }, favs: state.favs, min: this.min, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+        const was = store.get('alertSaved', null), sig = hash(this.key + body);
+        if (was?.sig === sig && Date.now() - was.t < DAY) return;
+        const r = await fetchT('/api/push', 20000, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+        if (r.ok) return store.set('alertSaved', { sig, t: Date.now() });
+        if (r.status !== 410 || last) throw new Error(`${r.status} from the alert service`);
+        await reg.unsubscribe(); // this push address has expired: get a new one and try again
+      }
+    });
+  },
+  // Gives up this browser's push address, here first: from then on nothing can arrive, even if telling the server fails.
+  async drop() {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (!sub) return;
+    const { endpoint } = sub; await sub.unsubscribe();
+    await fetchT('/api/push', 8000, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) }).catch(() => {});
   },
   async act(fn, fail) {
     this.busy = true; this.err = ''; this.draw();
@@ -4126,17 +4141,12 @@ const Alerts = {
     const asked = Notification.requestPermission(); // first, while the tap still counts as one (Safari)
     return this.act(async () => {
       if (await asked !== 'granted') return;
-      await this.save(); store.set('alerts', true);
+      try { await this.save(true); } catch (e) { await this.drop().catch(() => {}); throw e; } // the server may have saved it before the connection failed
+      store.set('alerts', true); this.favsChanged(); // a star tapped meanwhile
     }, "Couldn't turn alerts on. Check your connection and try again.");
   },
   turnOff() {
-    return this.act(async () => {
-      const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
-      this.forget();
-      if (!sub) return;
-      const { endpoint } = sub; await sub.unsubscribe(); // from here nothing can arrive, even if the next line fails
-      await fetchT('/api/push', 8000, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) }).catch(() => {});
-    }, "Couldn't turn alerts off. Try again.");
+    return this.act(() => this.inTurn(async () => { await this.drop(); this.forget(); }), "Couldn't turn alerts off. Try again.");
   },
   setMin(v) {
     store.set('alertMin', v);
